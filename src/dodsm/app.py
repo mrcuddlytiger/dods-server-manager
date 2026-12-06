@@ -9,18 +9,21 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from dodsm import __version__
+from dodsm.services.process import ProcessManager, Supervisor
 from dodsm.services.profiles import ProfileStore
 from dodsm.web.routes import profiles as profile_routes
 
 WEB_DIR = Path(__file__).parent / "web"
 
 
-def create_app(store: ProfileStore | None = None) -> FastAPI:
+def create_app(store: ProfileStore | None = None, manager: ProcessManager | None = None) -> FastAPI:
     app = FastAPI(title="DoD:S Server Manager", version=__version__)
     # Session token: every state-changing request must carry it (CSRF protection).
     app.state.token = secrets.token_urlsafe(32)
     app.state.version = __version__
     app.state.profiles = store or ProfileStore()
+    app.state.manager = manager or ProcessManager()
+    app.state.supervisor = Supervisor(app.state.manager, app.state.profiles)
     app.state.templates = Jinja2Templates(directory=WEB_DIR / "templates")
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
 

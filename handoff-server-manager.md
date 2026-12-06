@@ -14,8 +14,9 @@ The working folder is C:\dev\dods-server-manager (Windows, PowerShell). Repo: ht
 | S1, hand test | **Passed.** 64-bit LAN server with Metamod 2 + RCBot2 alpha9 ran; a second PC saw it in the LAN list, joined and played against bots. Full notes: `docs/s1-notes.md` |
 | B2, profiles and config | Done in services and CLI (`dodsm profile ...`), tests green. No web pages yet. |
 | B2b, profile pages | Done, tested by Andrew |
-| B2c, desktop window + tray | Built (`dodsm app`); window and single-instance checked by Claude; tray and hide-on-close need Andrew's check |
-| B3 to B10 | Not started |
+| B2c, desktop window + tray | Done, tested by Andrew |
+| B3, process control | Built and tested with a fake server process. NOT yet run against a real srcds: log capture, `-condebug`, console window behavior and a real crash restart need Andrew's PC. Graceful stop is a hook; B4 plugs in RCON `quit` (until then stop = terminate, then kill). |
+| B4 to B10 | Not started |
 
 The web UI is only the B0 skeleton (empty dashboard). Run it with `uv run dodsm ui`.
 Andrew's `C:\TestServers` is empty on purpose: the test servers were deleted so the wizard is

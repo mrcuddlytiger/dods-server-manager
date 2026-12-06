@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from dodsm.services.config import launch_args, write_config
+from dodsm.services.process import ProcessError
 from dodsm.services.profiles import (
     Profile,
     ProfileError,
@@ -93,7 +94,9 @@ def form_to_settings_safe(form: dict[str, str]) -> dict:
 
 
 @router.get("/profiles/{name}", response_class=HTMLResponse)
-def detail(request: Request, name: str, saved: str = "", applied: str = "") -> HTMLResponse:
+def detail(
+    request: Request, name: str, saved: str = "", applied: str = "", run_error: str = ""
+) -> HTMLResponse:
     try:
         p = _store(request).load(name)
     except ProfileError as e:
@@ -106,6 +109,9 @@ def detail(request: Request, name: str, saved: str = "", applied: str = "") -> H
             "applied": applied.split("|") if applied else [],
             "has_password": get_rcon_password(p) is not None,
             "launch": " ".join(launch_args(p)),
+            "run": request.app.state.manager.status(p.name),
+            "log": request.app.state.manager.tail_log(p.name, 15),
+            "run_error": run_error,
         },
     )  # fmt: skip
 
@@ -163,3 +169,22 @@ async def delete(request: Request, name: str) -> Response:
     except ProfileError as e:
         raise HTTPException(404, str(e)) from e
     return RedirectResponse("/", status_code=303)
+
+
+@router.post("/profiles/{name}/{action}")
+async def run_action(request: Request, name: str, action: str) -> Response:
+    if action not in ("start", "stop", "restart"):
+        raise HTTPException(404)
+    await read_form(request)
+    mgr = request.app.state.manager
+    try:
+        p = _store(request).load(name)
+        others = [_store(request).load(n) for n in _store(request).list()]
+        getattr(mgr, action)(p, *([others] if action != "stop" else []))
+    except ProfileError as e:
+        raise HTTPException(404, str(e)) from e
+    except ProcessError as e:
+        from urllib.parse import quote
+
+        return RedirectResponse(f"/profiles/{name}?run_error={quote(str(e))}", status_code=303)
+    return RedirectResponse(f"/profiles/{name}", status_code=303)

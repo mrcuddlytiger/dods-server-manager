@@ -12,6 +12,7 @@ from dodsm import __version__
 from dodsm.app import create_app
 from dodsm.services.config import launch_command, write_config
 from dodsm.services.install import install_server
+from dodsm.services.process import ProcessError, ProcessManager, SupervisorThread
 from dodsm.services.profiles import (
     Profile,
     ProfileError,
@@ -165,6 +166,51 @@ def profile_apply(name: str) -> None:
         raise _fail(e) from e
 
 
+def _server_action(name: str, action: str) -> None:
+    store, mgr = ProfileStore(), ProcessManager()
+    try:
+        p = store.load(name)
+        others = [store.load(n) for n in store.list()]
+        st = getattr(mgr, action)(p, *([others] if action != "stop" else []))
+    except (ProfileError, ProcessError) as e:
+        raise _fail(e) from e
+    typer.echo(f"{name}: {'running, pid ' + str(st.pid) if st.running else 'stopped'}")
+
+
+@app.command()
+def start(name: str) -> None:
+    """Start a server. It keeps running after this command ends."""
+    _server_action(name, "start")
+
+
+@app.command()
+def stop(name: str) -> None:
+    """Stop a server."""
+    _server_action(name, "stop")
+
+
+@app.command()
+def restart(name: str) -> None:
+    """Restart a server."""
+    _server_action(name, "restart")
+
+
+@app.command()
+def status() -> None:
+    """Show every profile and whether its server is running."""
+    mgr = ProcessManager()
+    for name in ProfileStore().list():
+        st = mgr.status(name)
+        typer.echo(f"{name}: {'running, pid ' + str(st.pid) if st.running else 'stopped'}")
+
+
+@app.command()
+def logs(name: str, lines: int = 50) -> None:
+    """Show the last lines of a server's log."""
+    for line in ProcessManager().tail_log(name, lines):
+        typer.echo(line)
+
+
 @app.command("app")
 def desktop_app(
     port: int = typer.Option(8765, help="Local port for the app's web server."),
@@ -188,4 +234,6 @@ def ui(
     if not no_browser:
         threading.Timer(1.0, webbrowser.open, args=(url,)).start()
     typer.echo(f"DoD:S Server Manager running at {url} (Ctrl+C to stop)")
-    uvicorn.run(create_app(), host="127.0.0.1", port=port, log_level="warning")
+    web = create_app()
+    SupervisorThread(web.state.supervisor).start()
+    uvicorn.run(web, host="127.0.0.1", port=port, log_level="warning")

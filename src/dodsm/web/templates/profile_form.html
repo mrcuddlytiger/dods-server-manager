@@ -31,6 +31,22 @@
 </form>
 
 {% if not is_new %}
+<h3>Server</h3>
+{% if run_error %}<pre class="error">{{ run_error }}</pre>{% endif %}
+{% if run.note %}<p class="error">{{ run.note }}</p>{% endif %}
+<p>Status: <strong>{% if run.running %}running (pid {{ run.pid }}){% else %}stopped{% endif %}</strong></p>
+<form method="post" action="/profiles/{{ p.name }}/{% if run.running %}stop{% else %}start{% endif %}">
+  <input type="hidden" name="csrf" value="{{ token }}">
+  <button class="btn" type="submit">{% if run.running %}Stop{% else %}Start{% endif %}</button>
+</form>
+{% if run.running %}
+<form method="post" action="/profiles/{{ p.name }}/restart">
+  <input type="hidden" name="csrf" value="{{ token }}">
+  <button class="btn" type="submit">Restart</button>
+</form>
+{% endif %}
+{% if log %}<pre class="mono">{{ log|join("\n") }}</pre>{% endif %}
+
 <h3>Files and launch line</h3>
 <p class="mono">{{ launch }}</p>
 <form method="post" action="/profiles/{{ p.name }}/apply">

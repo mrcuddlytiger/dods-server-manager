@@ -75,3 +75,24 @@ def test_rcon_password_goes_to_keychain_not_file(tmp_path, monkeypatch):
 def test_unknown_profile_404(tmp_path):
     c, _ = client(tmp_path)
     assert c.get("/profiles/nope").status_code == 404
+
+
+def test_start_stop_from_page_with_fake_server(tmp_path):
+    from dodsm.services.process import ProcessManager, python_fake_command
+
+    mgr = ProcessManager(tmp_path / "data", command_for=python_fake_command)
+    app = create_app(ProfileStore(tmp_path / "p"), mgr)
+    c = TestClient(app, follow_redirects=False)
+    c.post("/profiles", data=form(app, tmp_path, game_port="27555"))
+    try:
+        assert c.post("/profiles/lan/start", data={"csrf": app.state.token}).status_code == 303
+        assert "running (pid" in c.get("/profiles/lan").text
+        assert c.post("/profiles/lan/start", data={"csrf": "bad"}).status_code == 403
+        r = c.post("/profiles/lan/start", data={"csrf": app.state.token})
+        assert (
+            "already+running" in r.headers["location"]
+            or "already%20running" in r.headers["location"]
+        )
+    finally:
+        c.post("/profiles/lan/stop", data={"csrf": app.state.token})
+    assert "stopped" in c.get("/profiles/lan").text
