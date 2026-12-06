@@ -50,12 +50,20 @@ def install_server(
     ]  # fmt: skip
     ok = False
     errors: list[str] = []
-    for line in run_steamcmd(exe, args):
-        progress(line)
-        if SUCCESS_MARKER in line:
-            ok = True
-        if "ERROR!" in line:
-            errors.append(line)
+    # A fresh SteamCMD often fails the first app_update ("Missing configuration") because it has
+    # not fetched app info yet; a second attempt succeeds.
+    for attempt in (1, 2):
+        errors = []
+        for line in run_steamcmd(exe, args):
+            progress(line)
+            if SUCCESS_MARKER in line:
+                ok = True
+            if "ERROR!" in line:
+                errors.append(line)
+        if ok:
+            break
+        if attempt == 1:
+            progress("Install did not finish; retrying once...")
     if not ok:
         raise InstallError(explain_failure(errors))
     srcds = find_srcds(install_dir)
