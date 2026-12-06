@@ -9,14 +9,18 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from dodsm import __version__
+from dodsm.services.profiles import ProfileStore
+from dodsm.web.routes import profiles as profile_routes
 
 WEB_DIR = Path(__file__).parent / "web"
 
 
-def create_app() -> FastAPI:
+def create_app(store: ProfileStore | None = None) -> FastAPI:
     app = FastAPI(title="DoD:S Server Manager", version=__version__)
     # Session token: every state-changing request must carry it (CSRF protection).
     app.state.token = secrets.token_urlsafe(32)
+    app.state.version = __version__
+    app.state.profiles = store or ProfileStore()
     app.state.templates = Jinja2Templates(directory=WEB_DIR / "templates")
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
 
@@ -25,8 +29,14 @@ def create_app() -> FastAPI:
         return app.state.templates.TemplateResponse(
             request,
             "dashboard.html",
-            {"version": __version__, "token": app.state.token, "servers": []},
+            {
+                "version": __version__,
+                "token": app.state.token,
+                "servers": app.state.profiles.list(),
+            },
         )
+
+    app.include_router(profile_routes.router)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

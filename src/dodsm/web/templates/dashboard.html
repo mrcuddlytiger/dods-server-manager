@@ -2,8 +2,9 @@
 {% block content %}
 <h2>Servers</h2>
 {% if servers %}
-  <div class="cards">{% for s in servers %}<div class="card">{{ s.name }}</div>{% endfor %}</div>
+  <div class="cards">{% for s in servers %}<a class="card" href="/profiles/{{ s }}">{{ s }}</a>{% endfor %}</div>
 {% else %}
-  <p class="empty">No servers yet. The setup wizard will appear here.</p>
+  <p class="empty">No servers yet.</p>
 {% endif %}
+<p><a class="btn" href="/profiles/new">New server profile</a></p>
 {% endblock %}

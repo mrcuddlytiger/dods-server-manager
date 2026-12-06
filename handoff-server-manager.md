@@ -243,7 +243,7 @@ Done when: changing a setting in a profile is reflected in the files and launch 
 **B2b. Profile pages.** Dashboard lists profiles; create, edit, copy, delete forms; raw extra-cfg editor; set RCON password (keychain).
 Done when: everything `dodsm profile ...` does works from the UI.
 
-**B2c. Desktop window.** `dodsm ui` (and a new `dodsm app`) opens a pywebview window instead of the browser; single instance; clean shutdown. Open question for Andrew: do servers keep running when the window closes?
+**B2c. Desktop window.** `dodsm ui` (and a new `dodsm app`) opens a pywebview window instead of the browser; single instance; clean shutdown. **Decided 6 Dec 2026:** closing the window hides it to a tray icon and servers keep running; only the tray menu's Quit stops the app (it asks before stopping running servers). Tray library: pystray is LGPL-3, which is a gray area under permissive-only; check infi.systray (MIT) or a small ctypes Shell_NotifyIcon wrapper first.
 Done when: the app opens in its own window with no address bar.
 
 **B3. Process control.** Start, stop (graceful `quit` over RCON, then kill), restart; crash detection

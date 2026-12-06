@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} - DoD:S Server Manager{% endblock %}
+{% block content %}
+<p><a href="/">&larr; Servers</a></p>
+<h2>{% if is_new %}New server profile{% else %}{{ p.name }}{% endif %}</h2>
+{% if error %}<pre class="error">{{ error }}</pre>{% endif %}
+{% if saved %}<p class="ok">Saved.</p>{% endif %}
+{% if applied %}<p class="ok">Wrote {{ applied|join(", ") }}.</p>{% endif %}
+
+<form method="post" action="{% if is_new %}/profiles{% else %}/profiles/{{ p.name }}{% endif %}">
+  <input type="hidden" name="csrf" value="{{ token }}">
+  {% if is_new %}<label>Name <input name="name" value="{{ p.name }}"></label>{% endif %}
+  <label>Server name (hostname) <input name="hostname" value="{{ p.hostname }}"></label>
+  <label>Install folder <input name="install_dir" value="{{ p.install_dir }}"></label>
+  <label>Game port <input name="game_port" value="{{ p.game_port }}"></label>
+  <label>Bind IP (optional) <input name="bind_ip" value="{{ p.bind_ip or '' }}"></label>
+  <label>Max players <input name="max_players" value="{{ p.max_players }}"></label>
+  <label class="check"><input type="checkbox" name="lan_only" {% if p.lan_only %}checked{% endif %}> LAN only (only players on your network can see and join)</label>
+  <label>Start map <input name="start_map" value="{{ p.start_map }}"></label>
+  <label>Map cycle (one map per line)
+    <textarea name="mapcycle" rows="5">{{ p.mapcycle|join("\n") }}</textarea></label>
+  <label>Message of the day <textarea name="motd" rows="3">{{ p.motd }}</textarea></label>
+  <label>Extra server.cfg lines <textarea name="extra_cfg" rows="5">{{ p.extra_cfg }}</textarea></label>
+  <label>Extra launch arguments (one per line)
+    <textarea name="extra_args" rows="2">{{ p.extra_args|join("\n") }}</textarea></label>
+  {% if not is_new %}
+  <label>RCON password {% if has_password %}(set; type to replace){% else %}(not set){% endif %}
+    <input type="password" name="rcon_password" autocomplete="new-password"></label>
+  {% endif %}
+  <button class="btn" type="submit">{% if is_new %}Create{% else %}Save{% endif %}</button>
+</form>
+
+{% if not is_new %}
+<h3>Files and launch line</h3>
+<p class="mono">{{ launch }}</p>
+<form method="post" action="/profiles/{{ p.name }}/apply">
+  <input type="hidden" name="csrf" value="{{ token }}">
+  <button class="btn" type="submit">Write server.cfg, mapcycle and motd</button>
+</form>
+
+<h3>Copy</h3>
+<form method="post" action="/profiles/{{ p.name }}/copy">
+  <input type="hidden" name="csrf" value="{{ token }}">
+  <label>New name <input name="new_name"></label>
+  <label>Install folder for the copy <input name="new_dir"></label>
+  <button class="btn" type="submit">Copy</button>
+</form>
+
+<h3>Delete</h3>
+<form method="post" action="/profiles/{{ p.name }}/delete"
+      onsubmit="return confirm('Delete this profile? Server files are not touched.')">
+  <input type="hidden" name="csrf" value="{{ token }}">
+  <button class="btn danger" type="submit">Delete profile</button>
+</form>
+{% endif %}
+{% endblock %}
