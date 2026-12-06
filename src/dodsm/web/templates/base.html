@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ token }}">
+  <title>{% block title %}DoD:S Server Manager{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+  <script src="{{ url_for('static', path='htmx.min.js') }}"></script>
+  <script>
+    document.addEventListener("htmx:configRequest", (e) => {
+      e.detail.headers["X-CSRF-Token"] = document.querySelector('meta[name="csrf-token"]').content;
+    });
+  </script>
+</head>
+<body>
+  <header><h1>DoD:S Server Manager</h1><span class="ver">v{{ version }}</span></header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

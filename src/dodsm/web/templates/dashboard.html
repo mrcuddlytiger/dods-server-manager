@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Servers</h2>
+{% if servers %}
+  <div class="cards">{% for s in servers %}<div class="card">{{ s.name }}</div>{% endfor %}</div>
+{% else %}
+  <p class="empty">No servers yet. The setup wizard will appear here.</p>
+{% endif %}
+{% endblock %}

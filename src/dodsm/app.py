@@ -1,0 +1,35 @@
+"""FastAPI app factory. Routes stay thin; logic lives in dodsm.services."""
+
+import secrets
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from dodsm import __version__
+
+WEB_DIR = Path(__file__).parent / "web"
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="DoD:S Server Manager", version=__version__)
+    # Session token: every state-changing request must carry it (CSRF protection).
+    app.state.token = secrets.token_urlsafe(32)
+    app.state.templates = Jinja2Templates(directory=WEB_DIR / "templates")
+    app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
+
+    @app.get("/", response_class=HTMLResponse)
+    def dashboard(request: Request) -> HTMLResponse:
+        return app.state.templates.TemplateResponse(
+            request,
+            "dashboard.html",
+            {"version": __version__, "token": app.state.token, "servers": []},
+        )
+
+    @app.get("/api/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok", "version": __version__}
+
+    return app
