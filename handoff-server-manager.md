@@ -15,7 +15,7 @@ The working folder is C:\dev\dods-server-manager (Windows, PowerShell). Repo: ht
 | B2, profiles and config | Done in services and CLI (`dodsm profile ...`), tests green. No web pages yet. |
 | B2b, profile pages | Done, tested by Andrew |
 | B2c, desktop window + tray | Done, tested by Andrew |
-| B3, process control | Built and tested with a fake server process. NOT yet run against a real srcds: log capture, `-condebug`, console window behavior and a real crash restart need Andrew's PC. Graceful stop is a hook; B4 plugs in RCON `quit` (until then stop = terminate, then kill). |
+| B3, process control | Done and run against a real srcds_win64 on Andrew's PC (6 Dec 2026): start, port bound, kill then supervisor restart, stop. Lesson: srcds `-console` dies (`GetNumberOfConsoleInputEvents`, shows an Engine Error box) if its stdin/stdout are redirected; it must get its own hidden console (`CREATE_NO_WINDOW`, no redirection) and the log is read from `dod/console.log` (`-condebug`). motd and mapcycle belong in `dod/cfg/`. Not yet checked: tray Quit prompt, starting from the desktop app, LAN join. Graceful stop is a hook; B4 plugs in RCON `quit`. |
 | B4 to B10 | Not started |
 
 The web UI is only the B0 skeleton (empty dashboard). Run it with `uv run dodsm ui`.

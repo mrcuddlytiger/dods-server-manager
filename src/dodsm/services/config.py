@@ -62,8 +62,8 @@ def write_config(profile: Profile, rcon_password: str | None = None) -> list[Pat
     written = []
     files = {
         cfg_dir / "server.cfg": render_server_cfg(profile, rcon_password),
-        game_dir(profile) / "mapcycle.txt": "\n".join(profile.mapcycle) + "\n",
-        game_dir(profile) / "motd.txt": (profile.motd or profile.hostname) + "\n",
+        cfg_dir / "mapcycle.txt": "\n".join(profile.mapcycle) + "\n",
+        cfg_dir / "motd.txt": (profile.motd or profile.hostname) + "\n",
     }
     for path, text in files.items():
         path.write_text(text, encoding="utf-8", newline="\n")

@@ -83,9 +83,6 @@ class ProcessManager:
     def _state_path(self, name: str) -> Path:
         return self.data_dir / "run" / f"{name}.json"
 
-    def log_path(self, name: str) -> Path:
-        return self.data_dir / "logs" / name / "server.log"
-
     def _read(self, name: str) -> dict:
         try:
             return json.loads(self._state_path(name).read_text(encoding="utf-8"))
@@ -153,22 +150,20 @@ class ProcessManager:
         if "-condebug" not in cmd and Path(cmd[0]).name.lower().startswith("srcds"):
             cmd.append("-condebug")  # srcds also writes dod/console.log
 
-        log = self.log_path(name)
-        log.parent.mkdir(parents=True, exist_ok=True)
+        # srcds writes its own log (-condebug). Keep the last few runs next to it.
+        log = profile.install_dir / "dod" / "console.log"
         rotate_log(log)
-        flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-        with log.open("wb") as out:
-            try:
-                popen = subprocess.Popen(  # argument list, never a shell string
-                    cmd,
-                    cwd=profile.install_dir,
-                    stdin=subprocess.DEVNULL,
-                    stdout=out,
-                    stderr=subprocess.STDOUT,
-                    creationflags=flags,
-                )
-            except OSError as e:
-                raise ProcessError(f"Could not start the server: {e}") from e
+        # srcds -console needs a real console to read from. Redirect nothing: give it its own
+        # hidden console (redirecting stdin/stdout makes it die with GetNumberOfConsoleInputEvents).
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(
+            subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+        )
+        try:
+            popen = subprocess.Popen(  # argument list, never a shell string
+                cmd, cwd=profile.install_dir, creationflags=flags
+            )
+        except OSError as e:
+            raise ProcessError(f"Could not start the server: {e}") from e
         proc = psutil.Process(popen.pid)
         self._write(
             name,
@@ -177,6 +172,7 @@ class ProcessManager:
                 "create_time": proc.create_time(),
                 "started_at": time.time(),
                 "desired": True,
+                "log": str(log),
             },
         )
         self._children[name] = popen
@@ -205,8 +201,9 @@ class ProcessManager:
         return self.start(profile, others)
 
     def tail_log(self, name: str, lines: int = 50) -> list[str]:
-        path = self.log_path(name)
-        if not path.exists():
+        log = self._read(name).get("log")
+        path = Path(log) if log else None
+        if path is None or not path.exists():
             return []
         return path.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:]
 

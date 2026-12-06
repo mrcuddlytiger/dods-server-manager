@@ -41,8 +41,8 @@ def test_mapcycle_motd_extra(tmp_path):
         tmp_path, mapcycle=["dod_flash", "dod_anzio"], motd="Hi", extra_cfg="mp_timelimit 20"
     )
     write_config(prof)
-    assert (prof.install_dir / "dod/mapcycle.txt").read_text() == "dod_flash\ndod_anzio\n"
-    assert (prof.install_dir / "dod/motd.txt").read_text() == "Hi\n"
+    assert (prof.install_dir / "dod/cfg/mapcycle.txt").read_text() == "dod_flash\ndod_anzio\n"
+    assert (prof.install_dir / "dod/cfg/motd.txt").read_text() == "Hi\n"
     assert "mp_timelimit 20" in (prof.install_dir / "dod/cfg/server.cfg").read_text()
 
 
