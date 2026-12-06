@@ -2,12 +2,16 @@
 
 import threading
 import webbrowser
+from pathlib import Path
+from typing import Annotated
 
 import typer
 import uvicorn
 
 from dodsm import __version__
 from dodsm.app import create_app
+from dodsm.services.install import install_server
+from dodsm.services.steamcmd import InstallError
 
 app = typer.Typer(
     help="Install and manage Day of Defeat: Source dedicated servers.", no_args_is_help=True
@@ -18,6 +22,18 @@ app = typer.Typer(
 def version() -> None:
     """Show the version."""
     typer.echo(__version__)
+
+
+@app.command()
+def install(
+    dir: Annotated[Path, typer.Option("--dir", help="Folder to install the server into.")],
+) -> None:
+    """Download SteamCMD and install/update/validate the DoD:S server (profiles come in B2)."""
+    try:
+        install_server(dir, progress=typer.echo)
+    except InstallError as e:
+        typer.secho(str(e), fg=typer.colors.RED, err=True)
+        raise typer.Exit(1) from e
 
 
 @app.command()
