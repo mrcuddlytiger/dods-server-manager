@@ -10,7 +10,14 @@ import uvicorn
 
 from dodsm import __version__
 from dodsm.app import create_app
+from dodsm.services.config import launch_command, write_config
 from dodsm.services.install import install_server
+from dodsm.services.profiles import (
+    Profile,
+    ProfileError,
+    ProfileStore,
+    get_rcon_password,
+)
 from dodsm.services.srcds64 import ensure_srcds_win64
 from dodsm.services.steamcmd import InstallError
 
@@ -40,6 +47,122 @@ def install(
     except InstallError as e:
         typer.secho(str(e), fg=typer.colors.RED, err=True)
         raise typer.Exit(1) from e
+
+
+profile_app = typer.Typer(help="Create and manage server profiles.", no_args_is_help=True)
+app.add_typer(profile_app, name="profile")
+
+_INT_KEYS = {"game_port", "max_players"}
+_LIST_KEYS = {"mapcycle"}
+
+
+def _fail(e: Exception) -> typer.Exit:
+    typer.secho(str(e), fg=typer.colors.RED, err=True)
+    return typer.Exit(1)
+
+
+@profile_app.command("list")
+def profile_list() -> None:
+    """List profiles."""
+    for name in ProfileStore().list():
+        typer.echo(name)
+
+
+@profile_app.command("create")
+def profile_create(
+    name: str,
+    dir: Annotated[Path, typer.Option("--dir", help="Server install folder.")],
+    port: int = 27015,
+    max_players: int = 24,
+    start_map: str = "dod_avalanche",
+    hostname: str = "DoD:S Server",
+    lan_only: bool = True,
+) -> None:
+    """Create a profile."""
+    try:
+        ProfileStore().create(
+            Profile(
+                name=name,
+                install_dir=dir,
+                game_port=port,
+                max_players=max_players,
+                start_map=start_map,
+                mapcycle=[start_map],
+                hostname=hostname,
+                lan_only=lan_only,
+            )  # fmt: skip
+        )
+    except (ProfileError, ValueError) as e:
+        raise _fail(e) from e
+    typer.echo(f"Created profile '{name}'.")
+
+
+@profile_app.command("show")
+def profile_show(name: str) -> None:
+    """Show a profile as JSON."""
+    try:
+        typer.echo(ProfileStore().load(name).model_dump_json(indent=2))
+    except ProfileError as e:
+        raise _fail(e) from e
+
+
+@profile_app.command("set")
+def profile_set(name: str, key: str, value: str) -> None:
+    """Change one setting, e.g. `profile set lan hostname "My server"`. Lists use commas."""
+    simple = {"install_dir", "bind_ip", "lan_only", "start_map", "hostname", "motd", "extra_cfg"}
+    try:
+        if key in _INT_KEYS:
+            parsed: object = int(value)
+        elif key in _LIST_KEYS:
+            parsed = [v for v in value.split(",") if v]
+        elif key == "lan_only":
+            parsed = value.lower() in ("1", "true", "yes", "on")
+        elif key in simple:
+            parsed = value
+        else:
+            raise ProfileError(f"Cannot set '{key}' here.")
+        ProfileStore().update(name, **{key: parsed})
+    except (ProfileError, ValueError) as e:
+        raise _fail(e) from e
+    typer.echo(f"Updated {key}.")
+
+
+@profile_app.command("copy")
+def profile_copy(
+    name: str,
+    new_name: str,
+    dir: Annotated[Path, typer.Option("--dir", help="Install folder for the copy.")],
+) -> None:
+    """Copy a profile's settings to a new profile."""
+    try:
+        ProfileStore().copy(name, new_name, dir)
+    except ProfileError as e:
+        raise _fail(e) from e
+    typer.echo(f"Copied '{name}' to '{new_name}'.")
+
+
+@profile_app.command("delete")
+def profile_delete(name: str, yes: Annotated[bool, typer.Option("--yes")] = False) -> None:
+    """Delete a profile (server files are left alone)."""
+    if not yes:
+        typer.confirm(f"Delete profile '{name}'? Server files are not touched.", abort=True)
+    try:
+        ProfileStore().delete(name)
+    except ProfileError as e:
+        raise _fail(e) from e
+    typer.echo(f"Deleted '{name}'.")
+
+
+@profile_app.command("apply")
+def profile_apply(name: str) -> None:
+    """Write server.cfg, mapcycle.txt and motd.txt, and print the launch line."""
+    try:
+        profile = ProfileStore().load(name)
+        for path in write_config(profile, get_rcon_password(profile)):
+            typer.echo(f"Wrote {path}")
+        typer.echo("Launch: " + " ".join(launch_command(profile)))
+    except (ProfileError, FileNotFoundError) as e:
+        raise _fail(e) from e
 
 
 @app.command()
