@@ -7,7 +7,9 @@ from tests.test_rcon import StubServer
 
 def setup(tmp_path, port=27015):
     app = create_app(ProfileStore(tmp_path / "p"))
-    app.state.profiles.create(Profile(name="a", install_dir=tmp_path / "a", game_port=port))
+    app.state.profiles.create(
+        Profile(name="a", install_dir=tmp_path / "a", game_port=port, bind_ip="127.0.0.1")
+    )
     return TestClient(app), app
 
 
