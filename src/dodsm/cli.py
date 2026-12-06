@@ -11,6 +11,7 @@ import uvicorn
 from dodsm import __version__
 from dodsm.app import create_app
 from dodsm.services.install import install_server
+from dodsm.services.srcds64 import ensure_srcds_win64
 from dodsm.services.steamcmd import InstallError
 
 app = typer.Typer(
@@ -31,6 +32,11 @@ def install(
     """Download SteamCMD and install/update/validate the DoD:S server (profiles come in B2)."""
     try:
         install_server(dir, progress=typer.echo)
+        ensure_srcds_win64(
+            dir,
+            progress=typer.echo,
+            confirm_download=lambda msg: typer.confirm(f"{msg}\nDownload now?"),
+        )
     except InstallError as e:
         typer.secho(str(e), fg=typer.colors.RED, err=True)
         raise typer.Exit(1) from e

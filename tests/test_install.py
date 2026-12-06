@@ -36,3 +36,9 @@ def test_install_failure_message(tmp_path, monkeypatch):
     monkeypatch.setattr(inst, "run_steamcmd", lambda e, a: iter(["ERROR! Timeout"]))
     with pytest.raises(InstallError, match="Steam could not be reached"):
         inst.install_server(tmp_path / "srv")
+
+
+def test_find_srcds_prefers_64bit(tmp_path):
+    (tmp_path / "srcds.exe").write_bytes(b"")
+    (tmp_path / "srcds_win64.exe").write_bytes(b"")
+    assert inst.find_srcds(tmp_path).name == "srcds_win64.exe"

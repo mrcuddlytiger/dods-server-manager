@@ -10,7 +10,7 @@ The working folder is C:\dev\dods-server-manager (Windows, PowerShell). Repo: ht
 | --- | --- |
 | Step 0, PC setup | Done: git, gh (logged in), uv, Python 3.12, Claude Code all work |
 | B0, skeleton | Done, CI green (ruff, pytest, pip-licenses on Windows) |
-| B1, SteamCMD + server install | **Partly done.** `uv run dodsm install --dir <folder>` downloads SteamCMD and installs app 232290 (retries once on the first-run `Missing configuration` failure). **Missing: getting `srcds_win64.exe`** (see below). Progress is not in the UI yet |
+| B1, SteamCMD + server install | **Code done, not yet tested on Andrew's PC.** `uv run dodsm install --dir <folder>` downloads SteamCMD and installs app 232290 (retries once on the first-run `Missing configuration` failure). `src/dodsm/services/srcds64.py` gets `srcds_win64.exe` (existing copy, cache, existing TF2 server, else a confirmed ~10.5 GB TF2 download that is cleaned up); `dodsm install` calls it. Fake-SteamCMD tests pass. Progress is not in the UI yet |
 | S1, hand test | **Passed.** 64-bit LAN server with Metamod 2 + RCBot2 alpha9 ran; a second PC saw it in the LAN list, joined and played against bots. Full notes: `docs/s1-notes.md` |
 | B2 to B9 | Not started |
 
@@ -19,7 +19,7 @@ Andrew's `C:\TestServers` is empty on purpose: the test servers were deleted so 
 tested from a clean machine. His Steam library still has Team Fortress 2 (the game) installed;
 it is not needed.
 
-**Next task: finish B1.** The Windows DoD:S server (app 232290) only ships a 32-bit `srcds.exe`.
+**Next task: real-PC test of B1, then B2.** (B1 background:) The Windows DoD:S server (app 232290) only ships a 32-bit `srcds.exe`.
 The 64-bit launcher `srcds_win64.exe` exists only in the TF2 dedicated server (app 232250). The
 app must obtain it on the user's PC. **Decided: do not redistribute it** (Valve's Steam Subscriber
 Agreement licenses, does not sell, and I found no redistribution right; the repo is public).
@@ -37,8 +37,11 @@ explain why. Then continue with B2 (profiles and config).
   `srcds_win64.exe -console -game dod +sv_lan 1 +maxplayers 24 +map dod_flash +map dod_avalanche`
   (two `+map` entries: Metamod only activates after a map change). Put `rcbotd addbot` in
   `dod/cfg/server.cfg`; `autoexec.cfg` runs too early. Verify with `meta list`.
-- **SourceMod is on hold:** Defender quarantined build 1.12.0-git7264 as `Trojan:Win32/Suschil!rfn`
-  (VirusTotal 6/52, all generic names). Andrew decided to leave it out for now.
+- **SourceMod is optional and off by default** (decided 6 Dec 2026): Defender quarantined build
+  1.12.0-git7264 as `Trojan:Win32/Suschil!rfn` (VirusTotal 6/52, all generic names). The app never
+  downloads it unless the user explicitly adds it, and the add dialog (UI and CLI) shows a
+  disclaimer first: the file may be flagged by antivirus, may be a false positive, the user
+  decides, and the app never adds Defender exclusions. Nothing in the default wizard path needs it.
 
 **Working rules from Andrew:** explain steps plainly (he is new to GitHub and game servers); ask
 before downloads of several GB and before changing security settings (no Defender exclusions); do
@@ -72,7 +75,7 @@ Andrew is new to GitHub and to running game servers: explain each step plainly a
 | Packaging | Version 1 runs from source with uv. A PyInstaller Windows build with a tray icon waits for a wider release. |
 | Version 1 scope | LAN only. Servers run on the same PC as the manager. Public servers, remote access and Linux come later. |
 | Server build | 64-bit DoD:S dedicated server |
-| Add-ons in v1 | Metamod:Source, SourceMod (optional map-voting switch), RCBot2 + waypoints. No stats, ban managers or anti-cheat. |
+| Add-ons in v1 | Metamod:Source and RCBot2 + waypoints by default; SourceMod only as an explicit opt-in behind a disclaimer (map-voting switch). No stats, ban managers or anti-cheat. |
 | Code home | Public GitHub repo in Andrew's account. Built on his Windows PC with Claude Code in a terminal, in a folder he makes. |
 | License | MIT for our code; only permissive dependencies (table below) |
 | Working names | "DoD:S Server Manager", CLI `dodsm`. Easy to rename before release. |
@@ -269,7 +272,7 @@ plus download time, with no manual steps.
 
 **B6. Add-ons.** Catalog of the Metamod:Source, SourceMod and RCBot2 builds proven in S1 (version,
 URL, SHA-256); install, update, remove; verify loaded with `meta list`, `sm version`, `rcbotd`; RCBot2
-bot count and difficulty settings; drop-in folder for waypoint files; switch for SourceMod map voting.
+bot count and difficulty settings; drop-in folder for waypoint files; SourceMod is an opt-in extra: not in the default or wizard path, installed only after the user accepts the antivirus disclaimer; its map-voting switch lives there.
 Done when: a fresh server gets all three add-ons installed and verified with one click.
 
 **B7. LAN-only mode and firewall.** `sv_lan 1`; `-ip` bind to the chosen LAN interface (pick from
@@ -303,7 +306,7 @@ Done when: following the README on Andrew's PC sets up a LAN server with bots hi
 Answered by S1: RCBot2 alpha9 plays on 64-bit DoD:S with Metamod 2.0 git1411 (without SourceMod);
 the 64-bit launcher is `srcds_win64.exe` from the TF2 server; a 32-bit server also still runs
 with `srcds.exe` (not needed); `sv_lan 1` needs no token. Still open:
-1. SourceMod: is the Defender/VirusTotal detection of build git7264 a false positive? Try another
+1. SourceMod (opt-in, so no longer blocking): is the Defender/VirusTotal detection of build git7264 a false positive? Try another
    build, or find which file inside the zip is flagged. Needed for the map-voting switch only.
 2. Does a newer Metamod 2.0 build or a newer RCBot2 release fix the `14 < 18` rejection of
    git1460+? Recheck before bumping the catalog.

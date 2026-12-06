@@ -17,7 +17,7 @@ SUCCESS_MARKER = f"Success! App '{DODS_APP_ID}' fully installed"
 
 
 def find_srcds(install_dir: Path) -> Path | None:
-    for name in ("srcds.exe", "srcds_win64.exe"):
+    for name in ("srcds_win64.exe", "srcds.exe"):
         p = install_dir / name
         if p.exists():
             return p
