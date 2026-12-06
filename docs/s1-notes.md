@@ -60,7 +60,12 @@ Extract both zips into `<server>\dod\`. RCBot2 alpha9's zip includes the DoD:S w
 
 ## For the app (B1, B6, B7)
 
-- B1: also obtain `srcds_win64.exe`. Decide: full TF2 server download vs. caching the single file
-  vs. a different source. Keep the app-info retry.
+- B1: also obtain `srcds_win64.exe`. **Decided (6 Dec 2026): do not redistribute it.** Valve's
+  Steam Subscriber Agreement licenses, not sells, its software and grants no redistribution
+  right that I found, and this repo is public. Instead the app downloads the TF2 dedicated server
+  (app 232250) into a temporary folder on the user's PC, copies out `srcds_win64.exe`, deletes the
+  rest, and caches the file in the app data folder. The wizard must warn first: about 10.5 GB to
+  download and 14 GB of disk, to fetch one launcher file. Reuse an existing TF2 server install if
+  found. Keep the app-info retry.
 - B6: pin Metamod git1411 + RCBot2 alpha9 with the hashes above; verify with `meta list`.
 - Launch line: two `+map` arguments; bots via `server.cfg`.
