@@ -1,7 +1,51 @@
 # Handoff: DoD:S Server Manager
 
 Paste this whole file into a new chat to start work. It is self-contained.
-Version 2, written 1 Dec 2026 after Andrew's plan review (v1 is in handoffs/archive/). Plan doc: https://claude.ai/artifact/SUThX1LW8QVoJtTBhwov6y
+Version 3, written 6 Dec 2026 after S1 passed (v1 and v2 are in handoffs/archive/). Plan doc: https://claude.ai/artifact/SUThX1LW8QVoJtTBhwov6y
+The working folder is C:\dev\dods-server-manager (Windows, PowerShell). Repo: https://github.com/mrcuddlytiger/dods-server-manager (public, branch `main`).
+
+## 0. Current state (read this first)
+
+| Step | Status |
+| --- | --- |
+| Step 0, PC setup | Done: git, gh (logged in), uv, Python 3.12, Claude Code all work |
+| B0, skeleton | Done, CI green (ruff, pytest, pip-licenses on Windows) |
+| B1, SteamCMD + server install | **Partly done.** `uv run dodsm install --dir <folder>` downloads SteamCMD and installs app 232290 (retries once on the first-run `Missing configuration` failure). **Missing: getting `srcds_win64.exe`** (see below). Progress is not in the UI yet |
+| S1, hand test | **Passed.** 64-bit LAN server with Metamod 2 + RCBot2 alpha9 ran; a second PC saw it in the LAN list, joined and played against bots. Full notes: `docs/s1-notes.md` |
+| B2 to B9 | Not started |
+
+The web UI is only the B0 skeleton (empty dashboard). Run it with `uv run dodsm ui`.
+Andrew's `C:\TestServers` is empty on purpose: the test servers were deleted so the wizard is
+tested from a clean machine. His Steam library still has Team Fortress 2 (the game) installed;
+it is not needed.
+
+**Next task: finish B1.** The Windows DoD:S server (app 232290) only ships a 32-bit `srcds.exe`.
+The 64-bit launcher `srcds_win64.exe` exists only in the TF2 dedicated server (app 232250). The
+app must obtain it on the user's PC. **Decided: do not redistribute it** (Valve's Steam Subscriber
+Agreement licenses, does not sell, and I found no redistribution right; the repo is public).
+Plan: check an app cache folder, then an existing TF2 server install, else download app 232250
+into a temporary folder with SteamCMD (about 10.5 GB download, 14 GB disk; anonymous
+`download_depot` of the small Windows depot fails with "No subscription"), copy out
+`srcds_win64.exe`, delete the rest, cache the file. The wizard must warn about the size first and
+explain why. Then continue with B2 (profiles and config).
+
+**Verified add-on set (64-bit, from S1):**
+- Metamod:Source **2.0.0-git1411**: `https://mms.alliedmods.net/mmsdrop/2.0/mmsource-2.0.0-git1411-windows.zip`, SHA-256 `d29a4aa23144b2a073a09f05efd1b6b1613f4a284ef76f7be7e28feae0f1c07e`.
+  Builds git1460 and newer (to git1494) are rejected by RCBot2 (`Older Metamod version required (14 < 18)`).
+- RCBot2 **v2.0-alpha9**: `https://github.com/APGRoboCop/rcbot2/releases/download/v2.0-alpha9/rcbot2alpha9.zip`, SHA-256 `24c380fe864a5e8a1d15d76ed0440d1eb457e59ebf1a73dcd21037c4250dc0d3` (includes DoD:S waypoints).
+- Extract both into `<server>\dod\`. Launch from the server folder:
+  `srcds_win64.exe -console -game dod +sv_lan 1 +maxplayers 24 +map dod_flash +map dod_avalanche`
+  (two `+map` entries: Metamod only activates after a map change). Put `rcbotd addbot` in
+  `dod/cfg/server.cfg`; `autoexec.cfg` runs too early. Verify with `meta list`.
+- **SourceMod is on hold:** Defender quarantined build 1.12.0-git7264 as `Trojan:Win32/Suschil!rfn`
+  (VirusTotal 6/52, all generic names). Andrew decided to leave it out for now.
+
+**Working rules from Andrew:** explain steps plainly (he is new to GitHub and game servers); ask
+before downloads of several GB and before changing security settings (no Defender exclusions); do
+the git commits and pushes for him; report faithfully, including failures. Tool notes: Windows
+PowerShell 5.1 (`Set-Content -Encoding utf8` writes a BOM that breaks pyproject.toml; use
+`[IO.File]::WriteAllText` with `UTF8Encoding $false`); `Remove-Item` of the top-level
+`C:\TestServers` folder is blocked, delete its contents instead.
 
 ## 1. Goal
 
@@ -47,20 +91,21 @@ lacledeslan/gamesvr-dods Docker image page; confirm on a clean machine in B1:
   waypoints go in `rcbot2/waypoints/dod/<map>.rcw`. It supports DoD:S.
 - Metamod:Source is checked with `meta list`, SourceMod with `sm version`.
 
-64-bit findings (web research, 1 Dec 2026; verify in S1):
-- Valve's Feb 2025 update added 64-bit DoD:S; 64-bit binaries launch automatically on a 64-bit OS.
-  The old 32-bit RCBot2 (1.7 beta 6) does not work with it.
-- RCBot2 v2.0-alpha8 (github.com/APGRoboCop/rcbot2/releases) ships x86 and x64 and lists DoD:S x64
-  support, but calls itself a prototype not fully tested since the 2025 updates. Early 2025 reports:
-  bots loaded but could not read waypoints. No recent confirmation of a fix.
-- RCBot2 alpha8 needs Metamod:Source 2.x (dev branch); stable 1.12 will not load it.
+64-bit findings. **S1 corrected the web research:**
+- "64-bit binaries launch automatically" is wrong on Windows. `srcds.exe` is 32-bit (WOW64). The
+  64-bit launcher `srcds_win64.exe` is not in app 232290; it comes from the TF2 server (Valve
+  issue #7057). `steam_api64.dll` is already in `bin\x64`.
+- RCBot2 v2.0-alpha9 (3 Dec 2026) works on the 64-bit server and has many DoD:S fixes. Open
+  issue #60 "[DODS] Bots spawn with no objectives" was not seen in a short test on dod_avalanche.
+- RCBot2 needs Metamod:Source 2.x (1.12 or older cannot work), and not too new: see the pinned
+  git1411 build in section 0.
 - SourceMod 1.12 is stable with 64-bit support. rockthevote, nominations and mapchooser ship in
   addons/sourcemod/plugins/disabled; enable by moving them up into plugins/.
 - Cloud sessions cannot reach Steam: every install test runs on Andrew's PC.
 
-Not yet verified (open questions below): whether a LAN-only server needs a game server token,
-which Linux packages SteamCMD/srcds need (likely 32-bit libraries), and the official download
-endpoints to use for Metamod:Source and SourceMod builds.
+Verified in S1: a `+sv_lan 1` server needs no game server token to start or be joined; the
+server still makes an outbound HTTPS connection to Valve. Not yet verified: which Linux packages
+SteamCMD/srcds need, and the SourceMod download (see the Defender note in section 0).
 
 ## 4. Dependency licenses (checked on PyPI/npm, 1 Dec 2026)
 
@@ -255,18 +300,22 @@ Done when: following the README on Andrew's PC sets up a LAN server with bots hi
 
 ## 10. Open questions (settle early)
 
-1. Does RCBot2 v2.0-alpha8 x64 read waypoints and play properly on 64-bit DoD:S, with Metamod 2.x and
-   SourceMod 1.12 loaded together? S1.
-2. Which executable starts the 64-bit server on Windows, and can a 32-bit server still be run if bots
-   need it? S1.
-3. Does a LAN-only (`sv_lan 1`) server need a game server token? S1.
-4. Stable download links for Metamod 2.x dev builds, SourceMod and RCBot2 releases, so the catalog can
-   pin them with hashes. B6.
+Answered by S1: RCBot2 alpha9 plays on 64-bit DoD:S with Metamod 2.0 git1411 (without SourceMod);
+the 64-bit launcher is `srcds_win64.exe` from the TF2 server; a 32-bit server also still runs
+with `srcds.exe` (not needed); `sv_lan 1` needs no token. Still open:
+1. SourceMod: is the Defender/VirusTotal detection of build git7264 a false positive? Try another
+   build, or find which file inside the zip is flagged. Needed for the map-voting switch only.
+2. Does a newer Metamod 2.0 build or a newer RCBot2 release fix the `14 < 18` rejection of
+   git1460+? Recheck before bumping the catalog.
+3. Any DoD:S bot problems over a longer play session (RCBot2 issue #60)?
+4. B1: best way to obtain `srcds_win64.exe` without a 14 GB download (decided: no redistribution).
 
 Settled 30 Nov 2026: 64-bit servers; Windows only, LAN only, servers on the same PC for v1; public
 GitHub repo. Linux packages and remote web-UI access wait for a wider release.
 
 ## 11. First step
 
-Do Step 0 with Andrew in a terminal on his PC, then the S1 hand test. Start B0 only once S1 shows
-which add-on versions work on 64-bit.
+Step 0, B0 and S1 are done and B1 is partly done (section 0). Finish B1 by adding the
+`srcds_win64.exe` acquisition described in section 0, with tests (fake SteamCMD, as in
+`tests/test_install.py`), then commit and push. Then B2. Test for real on Andrew's PC, from the
+now-empty `C:\TestServers`.
