@@ -16,9 +16,14 @@ from dodsm.services.profiles import Profile, ProfileStore
 
 
 def free_udp_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    """A port free for both UDP and TCP (srcds uses both)."""
+    for _ in range(50):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as u:
+            u.bind(("0.0.0.0", 0))
+            port = u.getsockname()[1]
+        if not port_conflicts(port, None):
+            return port
+    raise RuntimeError("no free port")
 
 
 @pytest.fixture

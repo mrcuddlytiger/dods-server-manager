@@ -11,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 from dodsm import __version__
 from dodsm.services.process import ProcessManager, Supervisor
 from dodsm.services.profiles import ProfileStore
+from dodsm.web.routes import console as console_routes
 from dodsm.web.routes import profiles as profile_routes
 
 WEB_DIR = Path(__file__).parent / "web"
@@ -39,6 +40,7 @@ def create_app(store: ProfileStore | None = None, manager: ProcessManager | None
             },
         )
 
+    app.include_router(console_routes.router)
     app.include_router(profile_routes.router)
 
     @app.get("/api/health")

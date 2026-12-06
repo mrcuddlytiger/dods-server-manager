@@ -180,6 +180,8 @@ async def run_action(request: Request, name: str, action: str) -> Response:
     try:
         p = _store(request).load(name)
         others = [_store(request).load(n) for n in _store(request).list()]
+        if action != "stop":
+            p = _store(request).ensure_rcon(p)
         getattr(mgr, action)(p, *([others] if action != "stop" else []))
     except ProfileError as e:
         raise HTTPException(404, str(e)) from e

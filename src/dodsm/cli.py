@@ -19,6 +19,7 @@ from dodsm.services.profiles import (
     ProfileStore,
     get_rcon_password,
 )
+from dodsm.services.rcon import RconError, run_command
 from dodsm.services.srcds64 import ensure_srcds_win64
 from dodsm.services.steamcmd import InstallError
 
@@ -170,6 +171,8 @@ def _server_action(name: str, action: str) -> None:
     store, mgr = ProfileStore(), ProcessManager()
     try:
         p = store.load(name)
+        if action != "stop":
+            p = store.ensure_rcon(p)
         others = [store.load(n) for n in store.list()]
         st = getattr(mgr, action)(p, *([others] if action != "stop" else []))
     except (ProfileError, ProcessError) as e:
@@ -209,6 +212,15 @@ def logs(name: str, lines: int = 50) -> None:
     """Show the last lines of a server's log."""
     for line in ProcessManager().tail_log(name, lines):
         typer.echo(line)
+
+
+@app.command()
+def rcon(name: str, command: Annotated[list[str], typer.Argument(help="Console command")]) -> None:
+    """Run a console command on a running server, e.g. `dodsm rcon lan status`."""
+    try:
+        typer.echo(run_command(ProfileStore().load(name), " ".join(command)))
+    except (ProfileError, RconError) as e:
+        raise _fail(e) from e
 
 
 @app.command("app")

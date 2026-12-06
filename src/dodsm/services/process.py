@@ -19,6 +19,7 @@ import psutil
 
 from dodsm.services.config import launch_command, write_config
 from dodsm.services.profiles import Profile, ProfileError, ProfileStore, get_rcon_password
+from dodsm.services.rcon import rcon_quit
 
 LOG_KEEP = 5  # server.log plus 4 older ones
 
@@ -71,7 +72,7 @@ class ProcessManager:
         self,
         data_dir: Path | None = None,
         command_for: Callable[[Profile], list[str]] = launch_command,
-        graceful_quit: Callable[[Profile], bool] | None = None,
+        graceful_quit: Callable[[Profile], bool] | None = rcon_quit,
     ) -> None:
         """graceful_quit: tries to stop the server politely (B4 plugs in RCON `quit`)."""
         self.data_dir = data_dir or default_data_dir()
@@ -269,6 +270,7 @@ class Supervisor:
                 continue
             self._note(f"'{p.name}' is not running; restarting")
             try:
+                p = self.store.ensure_rcon(p)
                 self.manager.start(p, profiles)
                 self._restarts[p.name] = [*recent, now]
             except ProcessError as e:

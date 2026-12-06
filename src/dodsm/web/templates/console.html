@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Console - {{ p.name }}{% endblock %}
+{% block content %}
+<p><a href="/profiles/{{ p.name }}">&larr; {{ p.name }}</a></p>
+<h2>Console: {{ p.name }}</h2>
+<pre id="log" class="mono console"></pre>
+<form id="cmdform" hx-post="/profiles/{{ p.name }}/rcon" hx-target="#replies" hx-swap="beforeend"
+      hx-on::after-request="this.reset()">
+  <input type="hidden" name="csrf" value="{{ token }}">
+  <label>Command (Up/Down arrows recall earlier commands)
+    <input id="cmd" name="command" autocomplete="off" autofocus></label>
+</form>
+<div id="replies" class="mono"></div>
+<script>
+  const log = document.getElementById("log");
+  const es = new EventSource("/profiles/{{ p.name }}/console/stream");
+  es.onmessage = (e) => {
+    const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+    log.textContent += JSON.parse(e.data) + "\n";
+    if (stick) log.scrollTop = log.scrollHeight;
+  };
+  const key = "dodsm-history-{{ p.name }}";
+  let hist = JSON.parse(localStorage.getItem(key) || "[]"), idx = hist.length;
+  const cmd = document.getElementById("cmd");
+  document.getElementById("cmdform").addEventListener("submit", () => {
+    if (cmd.value.trim()) { hist.push(cmd.value.trim()); hist = hist.slice(-50);
+      localStorage.setItem(key, JSON.stringify(hist)); idx = hist.length; }
+  });
+  cmd.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowUp" && idx > 0) { cmd.value = hist[--idx]; e.preventDefault(); }
+    if (e.key === "ArrowDown") { idx = Math.min(idx + 1, hist.length); cmd.value = hist[idx] || ""; e.preventDefault(); }
+  });
+</script>
+{% endblock %}

@@ -17,3 +17,6 @@ input, textarea { background: #11140f; color: inherit; border: 1px solid #4a5441
 .error { background: #4a2020; padding: .8rem; border-radius: .3rem; white-space: pre-wrap; }
 .ok { color: #b8d98a; }
 .mono { font-family: Consolas, monospace; font-size: .85rem; word-break: break-all; }
+.console { background: #0c0e0b; padding: .6rem; height: 24rem; overflow: auto; white-space: pre-wrap; }
+.cmd { color: #b8d98a; margin-top: .6rem; }
+.reply { margin: .2rem 0; white-space: pre-wrap; }

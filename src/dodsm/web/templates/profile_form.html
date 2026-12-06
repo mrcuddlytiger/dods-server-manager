@@ -35,6 +35,8 @@
 {% if run_error %}<pre class="error">{{ run_error }}</pre>{% endif %}
 {% if run.note %}<p class="error">{{ run.note }}</p>{% endif %}
 <p>Status: <strong>{% if run.running %}running (pid {{ run.pid }}){% else %}stopped{% endif %}</strong></p>
+<p hx-get="/profiles/{{ p.name }}/status" hx-trigger="load, every 5s"></p>
+<p><a href="/profiles/{{ p.name }}/console">Open console</a></p>
 <form method="post" action="/profiles/{{ p.name }}/{% if run.running %}stop{% else %}start{% endif %}">
   <input type="hidden" name="csrf" value="{{ token }}">
   <button class="btn" type="submit">{% if run.running %}Stop{% else %}Start{% endif %}</button>

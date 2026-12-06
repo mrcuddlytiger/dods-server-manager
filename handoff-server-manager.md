@@ -16,7 +16,8 @@ The working folder is C:\dev\dods-server-manager (Windows, PowerShell). Repo: ht
 | B2b, profile pages | Done, tested by Andrew |
 | B2c, desktop window + tray | Done, tested by Andrew |
 | B3, process control | Done and run against a real srcds_win64 on Andrew's PC (6 Dec 2026): start, port bound, kill then supervisor restart, stop. Lesson: srcds `-console` dies (`GetNumberOfConsoleInputEvents`, shows an Engine Error box) if its stdin/stdout are redirected; it must get its own hidden console (`CREATE_NO_WINDOW`, no redirection) and the log is read from `dod/console.log` (`-condebug`). motd and mapcycle belong in `dod/cfg/`. Not yet checked: tray Quit prompt, starting from the desktop app, LAN join. Graceful stop is a hook; B4 plugs in RCON `quit`. |
-| B4 to B10 | Not started |
+| B4, RCON and status | Done and run against real srcds on Andrew's PC (6 Dec 2026): own RCON client (multi-packet), A2S status, console page (SSE log + commands), `dodsm rcon`, graceful stop via RCON `quit` (1 s vs 3 s terminate). Lesson: srcds binds RCON (TCP) and queries to the LAN adapter IP, not 127.0.0.1, unless `-ip` is set; `services/netinfo.py` finds it. RCON password is auto-generated per profile into the OS keychain on first start. Not checked by Claude: how the console page looks. |
+| B5 to B10 | Not started |
 
 The web UI is only the B0 skeleton (empty dashboard). Run it with `uv run dodsm ui`.
 Andrew's `C:\TestServers` is empty on purpose: the test servers were deleted so the wizard is

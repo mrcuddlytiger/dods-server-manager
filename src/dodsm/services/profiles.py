@@ -2,6 +2,7 @@
 
 import json
 import re
+import secrets
 from pathlib import Path
 from typing import Any, Literal
 
@@ -179,6 +180,13 @@ class ProfileStore:
             raise ProfileError(str(e)) from e
         self.save(new)
         return new
+
+    def ensure_rcon(self, profile: Profile) -> Profile:
+        """Give the profile a random RCON password in the keychain if it has none."""
+        if profile.rcon_secret and get_rcon_password(profile):
+            return profile
+        ref = set_rcon_password(profile, secrets.token_urlsafe(18))
+        return self.update(profile.name, rcon_secret=ref)
 
     def delete(self, name: str) -> None:
         path = self._path(name)
