@@ -10,7 +10,7 @@ The working folder is C:\dev\dods-server-manager (Windows, PowerShell). Repo: ht
 | --- | --- |
 | Step 0, PC setup | Done: git, gh (logged in), uv, Python 3.12, Claude Code all work |
 | B0, skeleton | Done, CI green (ruff, pytest, pip-licenses on Windows) |
-| B1, SteamCMD + server install | **Done, verified 6 Dec 2026 on Andrew's PC:** clean install into `C:\TestServers	est1` gave both exes (launcher hash matches S1, cache and temp cleanup work) and `srcds_win64.exe` ran dod_flash at 66.6 fps. `uv run dodsm install --dir <folder>` downloads SteamCMD and installs app 232290 (retries once on the first-run `Missing configuration` failure). `src/dodsm/services/srcds64.py` gets `srcds_win64.exe` (existing copy, cache, existing TF2 server, else a confirmed ~10.5 GB TF2 download that is cleaned up); `dodsm install` calls it. Fake-SteamCMD tests pass. Progress is not in the UI yet |
+| B1, SteamCMD + server install | **Done, verified 6 Dec 2026 on Andrew's PC:** clean install into `C:\TestServers\test1` gave both exes (launcher hash matches S1, cache and temp cleanup work) and `srcds_win64.exe` ran dod_flash at 66.6 fps. `uv run dodsm install --dir <folder>` downloads SteamCMD and installs app 232290 (retries once on the first-run `Missing configuration` failure). `src/dodsm/services/srcds64.py` gets `srcds_win64.exe` (existing copy, cache, existing TF2 server, else a confirmed ~10.5 GB TF2 download that is cleaned up); `dodsm install` calls it. Fake-SteamCMD tests pass. Progress is not in the UI yet |
 | S1, hand test | **Passed.** 64-bit LAN server with Metamod 2 + RCBot2 alpha9 ran; a second PC saw it in the LAN list, joined and played against bots. Full notes: `docs/s1-notes.md` |
 | B2 to B9 | Not started |
 
