@@ -165,6 +165,19 @@ def profile_apply(name: str) -> None:
         raise _fail(e) from e
 
 
+@app.command("app")
+def desktop_app(
+    port: int = typer.Option(8765, help="Local port for the app's web server."),
+) -> None:
+    """Open the desktop window (hides to the tray when closed; servers keep running)."""
+    from dodsm.desktop import already_running, run_desktop
+
+    if already_running(port):
+        typer.echo("DoD:S Server Manager is already running (look for the tray icon).")
+        raise typer.Exit(0)
+    run_desktop(port)
+
+
 @app.command()
 def ui(
     port: int = typer.Option(8765, help="Port for the local web UI."),
