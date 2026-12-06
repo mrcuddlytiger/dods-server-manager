@@ -23,3 +23,8 @@ Jinja2 + htmx web UI, Typer CLI.
 - Tests: uv run pytest
 
 The full plan is in handoff-server-manager.md.
+
+## Desktop app
+The product is a desktop app: a pywebview window around the local web UI, installed with
+an Inno Setup installer built from a PyInstaller bundle. Keep the UI server-rendered; the
+window is only a shell. Add pywebview and PyInstaller to docs/licenses.md when adopted.

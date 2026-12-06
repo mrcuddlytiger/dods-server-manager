@@ -12,7 +12,8 @@ The working folder is C:\dev\dods-server-manager (Windows, PowerShell). Repo: ht
 | B0, skeleton | Done, CI green (ruff, pytest, pip-licenses on Windows) |
 | B1, SteamCMD + server install | **Done, verified 6 Dec 2026 on Andrew's PC:** clean install into `C:\TestServers\test1` gave both exes (launcher hash matches S1, cache and temp cleanup work) and `srcds_win64.exe` ran dod_flash at 66.6 fps. `uv run dodsm install --dir <folder>` downloads SteamCMD and installs app 232290 (retries once on the first-run `Missing configuration` failure). `src/dodsm/services/srcds64.py` gets `srcds_win64.exe` (existing copy, cache, existing TF2 server, else a confirmed ~10.5 GB TF2 download that is cleaned up); `dodsm install` calls it. Fake-SteamCMD tests pass. Progress is not in the UI yet |
 | S1, hand test | **Passed.** 64-bit LAN server with Metamod 2 + RCBot2 alpha9 ran; a second PC saw it in the LAN list, joined and played against bots. Full notes: `docs/s1-notes.md` |
-| B2 to B9 | Not started |
+| B2, profiles and config | Done in services and CLI (`dodsm profile ...`), tests green. No web pages yet. |
+| B2b to B9 | Not started |
 
 The web UI is only the B0 skeleton (empty dashboard). Run it with `uv run dodsm ui`.
 Andrew's `C:\TestServers` is empty on purpose: the test servers were deleted so the wizard is
@@ -72,7 +73,8 @@ Andrew is new to GitHub and to running game servers: explain each step plainly a
 | CLI | Typer, sharing the same service layer as the web UI (`dodsm ...`) |
 | Fallback | If Python proves a poor fit (packaging, performance), rewrite the backend in Go with the same HTML templates and htmx embedded. Keep the UI server-rendered so this stays cheap. |
 | Platforms | Windows only for version 1. Linux waits until a wider release. |
-| Packaging | Version 1 runs from source with uv. A PyInstaller Windows build with a tray icon waits for a wider release. |
+| Desktop app | **Decided 6 Dec 2026:** a real desktop app. Native window via `pywebview` (BSD, WebView2) showing the same local FastAPI + Jinja2/htmx UI; no browser tab. C++ and Qt rejected (full rewrite, licensing); Go stays the fallback. |
+| Packaging | PyInstaller bundle plus an Inno Setup installer (Start menu, shortcut, uninstaller), built last (B10). Tray icon only if its license passes the permissive-only rule. Code signing waits. |
 | Version 1 scope | LAN only. Servers run on the same PC as the manager. Public servers, remote access and Linux come later. |
 | Server build | 64-bit DoD:S dedicated server |
 | Add-ons in v1 | Metamod:Source and RCBot2 + waypoints by default; SourceMod only as an explicit opt-in behind a disclaimer (map-voting switch). No stats, ban managers or anti-cheat. |
@@ -238,6 +240,12 @@ Done when: a fresh folder on Andrew's PC gets a launchable 64-bit DoD:S server t
 mapcycle.txt, motd and the launch arguments from the profile; raw editor for extra cfg lines.
 Done when: changing a setting in a profile is reflected in the files and launch line, covered by tests.
 
+**B2b. Profile pages.** Dashboard lists profiles; create, edit, copy, delete forms; raw extra-cfg editor; set RCON password (keychain).
+Done when: everything `dodsm profile ...` does works from the UI.
+
+**B2c. Desktop window.** `dodsm ui` (and a new `dodsm app`) opens a pywebview window instead of the browser; single instance; clean shutdown. Open question for Andrew: do servers keep running when the window closes?
+Done when: the app opens in its own window with no address bar.
+
 **B3. Process control.** Start, stop (graceful `quit` over RCON, then kill), restart; crash detection
 and auto-restart; port-in-use detection; logs captured to rotating files; several profiles running at once.
 Done when: two servers run side by side, and killing one restarts it automatically.
@@ -287,9 +295,11 @@ scheduled restarts and update checks, config backups and restore.
 Done when: a custom map added through the UI appears in the map cycle and loads.
 
 **B9. Docs and version 1.0.** README that takes Andrew from a fresh clone to a running server, a
-start shortcut for Windows, licenses folder. Later, for a wider release: PyInstaller Windows build
-with a tray icon, Linux support and packaging.
+start shortcut for Windows, licenses folder.
 Done when: following the README on Andrew's PC sets up a LAN server with bots his other PCs can join.
+
+**B10. Installer.** PyInstaller bundle, Inno Setup installer, app icon, optional tray icon. Check Defender/SmartScreen behavior on a clean PC.
+Done when: Andrew installs from a setup exe on a clean PC, launches from the Start menu, and sets up a server with no Python or uv installed. Linux and signing come later.
 
 ## 9. Test plan
 
