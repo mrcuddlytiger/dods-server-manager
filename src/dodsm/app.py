@@ -9,10 +9,12 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from dodsm import __version__
+from dodsm.services.jobs import JobRunner
 from dodsm.services.process import ProcessManager, Supervisor
 from dodsm.services.profiles import ProfileStore
 from dodsm.web.routes import console as console_routes
 from dodsm.web.routes import profiles as profile_routes
+from dodsm.web.routes import wizard as wizard_routes
 
 WEB_DIR = Path(__file__).parent / "web"
 
@@ -24,6 +26,7 @@ def create_app(store: ProfileStore | None = None, manager: ProcessManager | None
     app.state.version = __version__
     app.state.profiles = store or ProfileStore()
     app.state.manager = manager or ProcessManager()
+    app.state.jobs = JobRunner()
     app.state.supervisor = Supervisor(app.state.manager, app.state.profiles)
     app.state.templates = Jinja2Templates(directory=WEB_DIR / "templates")
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
@@ -40,6 +43,7 @@ def create_app(store: ProfileStore | None = None, manager: ProcessManager | None
             },
         )
 
+    app.include_router(wizard_routes.router)
     app.include_router(console_routes.router)
     app.include_router(profile_routes.router)
 

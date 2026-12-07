@@ -1,0 +1,20 @@
+{% if job.state == "running" %}
+  <p><span class="light amber"></span> Working...</p>
+{% elif job.state == "failed" %}
+  <pre class="error">{{ job.error }}</pre>
+  <form method="post" action="/wizard/retry/{{ name }}">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <label class="check"><input type="checkbox" name="consent"> Accept the large launcher download if one is needed</label>
+    <button class="btn" type="submit">Try again (picks up where it stopped)</button>
+  </form>
+{% else %}
+  <p class="ok"><span class="light green"></span> Done. Your server is ready.</p>
+  <p>Players on your network join at <strong class="mono">{{ address }}</strong>.</p>
+  <form method="post" action="/profiles/{{ name }}/start">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <button class="btn" type="submit">Start server</button>
+  </form>
+  <p><a class="btn secondary" href="{{ steam_url }}">Launch DoD:S and join</a>
+     <a class="btn secondary" href="/profiles/{{ name }}">Server page</a></p>
+{% endif %}
+{% if tail %}<pre class="mono console">{{ tail|join("\n") }}</pre>{% endif %}

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Setup - DoD:S Server Manager{% endblock %}
+{% macro carry(skip) %}
+  {% for k in ["name", "install_dir", "hostname", "max_players", "start_map", "lan_only", "consent"] %}
+    {% if k not in skip %}<input type="hidden" name="{{ k }}" value="{{ v[k] }}">{% endif %}
+  {% endfor %}
+{% endmacro %}
+{% block content %}
+<p><a href="/">&larr; Servers</a></p>
+<h2>Set up a server</h2>
+<ol class="steps">
+  {% for s in steps %}<li class="{% if loop.index == step %}current{% elif loop.index < step %}past{% endif %}">{{ s }}</li>{% endfor %}
+</ol>
+{% if error %}<pre class="error">{{ error }}</pre>{% endif %}
+
+<form method="post" action="{% if step == 5 %}/wizard/install{% else %}/wizard{% endif %}">
+  <input type="hidden" name="csrf" value="{{ token }}">
+  <input type="hidden" name="step" value="{{ step }}">
+
+  {% if step == 1 %}
+    <h3>Welcome</h3>
+    <p>This sets up a Day of Defeat: Source dedicated server on this PC. The app will download:</p>
+    <ul>
+      <li><strong>SteamCMD</strong> (a few MB), Valve's own download tool.</li>
+      <li>The <strong>DoD:S dedicated server</strong>: about 2 GB. At least {{ "%.0f"|format(prereq.needs_gb) }} GB of free disk space is needed.</li>
+      {% if not prereq.srcds64_cached %}<li>The <strong>64-bit launcher</strong>, see the note below.</li>{% endif %}
+    </ul>
+    <table class="checks">
+      <tr><td>Free disk space</td><td class="{{ 'ok' if prereq.free_gb >= prereq.needs_gb else 'bad' }}">{{ "%.1f"|format(prereq.free_gb) }} GB</td></tr>
+      <tr><td>Steam reachable</td><td class="{{ 'ok' if prereq.steam_reachable else 'bad' }}">{{ 'yes' if prereq.steam_reachable else 'no' }}</td></tr>
+      <tr><td>64-bit launcher already on this PC</td><td>{{ 'yes, no big download' if prereq.srcds64_cached else 'no' }}</td></tr>
+    </table>
+    {% if not prereq.srcds64_cached %}
+      <p class="notice">{{ download_warning }}</p>
+      <label class="check"><input type="checkbox" name="consent" {% if v.consent == "on" %}checked{% endif %}> I understand and accept this download</label>
+    {% else %}<input type="hidden" name="consent" value="{{ v.consent }}">{% endif %}
+    {{ carry(["consent"]) }}
+
+  {% elif step == 2 %}
+    <h3>Name and folder</h3>
+    <label>Server name (letters, digits, - and _) <input name="name" value="{{ v.name }}"></label>
+    <label>Install folder <input name="install_dir" value="{{ v.install_dir }}"></label>
+    {% for w in prereq.warnings %}<p class="notice">{{ w }}</p>{% endfor %}
+    <p class="sub">{{ "%.1f"|format(prereq.free_gb) }} GB free on that drive.</p>
+    {{ carry(["name", "install_dir"]) }}
+
+  {% elif step == 3 %}
+    <h3>Basics</h3>
+    <label>Server name players see <input name="hostname" value="{{ v.hostname }}"></label>
+    <label>Max players (1-32) <input name="max_players" value="{{ v.max_players }}"></label>
+    <label>Starting map
+      <select name="start_map">{% for m in maps %}<option {% if m == v.start_map %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+    <p class="sub">A remote-control (RCON) password is generated for you and kept in the Windows keychain.</p>
+    {{ carry(["hostname", "max_players", "start_map"]) }}
+
+  {% elif step == 4 %}
+    <h3>Network</h3>
+    <label class="check"><input type="checkbox" name="lan_only" {% if v.lan_only == "on" %}checked{% endif %}> LAN only (only players on your home network can see and join)</label>
+    <p class="sub">Recommended. A Windows Firewall rule will be offered in a later version of this app; so far no prompt has appeared and joining from another PC worked.</p>
+    {{ carry(["lan_only"]) }}
+
+  {% elif step == 5 %}
+    <h3>Review and install</h3>
+    <table class="checks">
+      <tr><td>Name</td><td>{{ v.name }}</td></tr>
+      <tr><td>Folder</td><td>{{ v.install_dir }}</td></tr>
+      <tr><td>Server name</td><td>{{ v.hostname }}</td></tr>
+      <tr><td>Max players</td><td>{{ v.max_players }}</td></tr>
+      <tr><td>Starting map</td><td>{{ v.start_map }}</td></tr>
+      <tr><td>LAN only</td><td>{{ 'yes' if v.lan_only == 'on' else 'no' }}</td></tr>
+    </table>
+    <p class="sub">Installing can take a while. You can leave this page open and watch the progress.</p>
+    {{ carry([]) }}
+  {% endif %}
+
+  <div class="row">
+    {% if step > 1 %}<button class="btn secondary" type="submit" name="action" value="back" formaction="/wizard" formnovalidate>Back</button>{% endif %}
+    <button class="btn" type="submit" name="action" value="next">{% if step == 5 %}Install{% else %}Next{% endif %}</button>
+  </div>
+</form>
+{% endblock %}

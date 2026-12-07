@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Installing {{ name }}{% endblock %}
+{% block content %}
+<h2>Setting up {{ name }}</h2>
+<div hx-get="/wizard/job/{{ name }}" hx-trigger="load, every 1s" hx-swap="innerHTML"></div>
+{% endblock %}

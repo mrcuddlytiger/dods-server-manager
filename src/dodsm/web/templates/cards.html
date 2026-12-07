@@ -1,0 +1,15 @@
+{% if cards %}
+<div class="cards">
+  {% for c in cards %}
+  <a class="card" href="/profiles/{{ c.name }}">
+    <span class="light {{ c.light }}"></span><strong>{{ c.name }}</strong>
+    <div class="sub">{{ c.line }}</div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <p>No servers yet. The setup wizard walks you through creating one.</p>
+  <p><a class="btn" href="/wizard">Set up your first server</a></p>
+</div>
+{% endif %}

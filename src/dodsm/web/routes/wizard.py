@@ -1,0 +1,181 @@
+"""Setup wizard and dashboard cards. Thin wrapper over dodsm.services.setup / jobs."""
+
+import asyncio
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from starlette.concurrency import run_in_threadpool
+
+from dodsm.services import setup
+from dodsm.services.profiles import NAME_RE, Profile, ProfileError
+from dodsm.services.query import query_server
+from dodsm.web.routes.profiles import _render, _store, read_form
+
+router = APIRouter()
+
+STEPS = ["Welcome", "Name and folder", "Basics", "Network", "Review and install"]
+FIELDS = ["name", "install_dir", "hostname", "max_players", "start_map", "lan_only", "consent"]
+DEFAULTS = {
+    "name": "my-server",
+    "install_dir": "",
+    "hostname": "My DoD:S Server",
+    "max_players": "24",
+    "start_map": "dod_avalanche",
+    "lan_only": "on",
+    "consent": "",
+}
+
+
+def build_profile(v: dict[str, str]) -> Profile:
+    try:
+        return Profile(
+            name=v["name"].strip(),
+            install_dir=Path(v["install_dir"].strip()),
+            hostname=v["hostname"].strip(),
+            max_players=int(v["max_players"]),
+            start_map=v["start_map"].strip(),
+            mapcycle=[v["start_map"].strip()],
+            lan_only=v["lan_only"] == "on",
+        )
+    except ValueError as e:
+        raise ProfileError(str(e)) from e
+
+
+def validate_step(request: Request, step: int, v: dict[str, str]) -> None:
+    """Raise ProfileError with a plain message if this step's answers are not usable."""
+    if step == 1:
+        prereq = setup.check_prereqs(Path(v["install_dir"] or setup.default_install_dir(".")))
+        if not prereq.steam_reachable:
+            raise ProfileError("Cannot reach Steam. Check your connection, firewall and antivirus.")
+        if not prereq.srcds64_cached and v["consent"] != "on":
+            raise ProfileError("Please tick the box to accept the download described above.")
+    elif step == 2:
+        if not NAME_RE.match(v["name"].strip()):
+            raise ProfileError("Name: use letters, digits, '-' and '_' only (max 48 characters).")
+        if not v["install_dir"].strip():
+            raise ProfileError("Choose a folder for the server.")
+        store = _store(request)
+        if store.exists(v["name"].strip()):
+            existing = store.load(v["name"].strip())
+            if existing.install_dir.resolve() != Path(v["install_dir"].strip()).resolve():
+                raise ProfileError(f"A server named '{v['name'].strip()}' already exists.")
+    elif step >= 3:
+        build_profile(v)
+
+
+def _page(request: Request, step: int, v: dict[str, str], error: str | None = None) -> HTMLResponse:
+    ctx: dict = {"step": step, "steps": STEPS, "v": v, "error": error, "maps": setup.START_MAPS}
+    if step in (1, 2):
+        path = Path(v["install_dir"].strip() or setup.default_install_dir(v["name"] or "my-server"))
+        ctx["prereq"] = setup.check_prereqs(path)
+        ctx["download_warning"] = setup.DOWNLOAD_WARNING
+    return _render(request, "wizard.html", ctx, 422 if error else 200)
+
+
+@router.get("/wizard", response_class=HTMLResponse)
+def wizard_start(request: Request) -> HTMLResponse:
+    v = dict(DEFAULTS)
+    v["install_dir"] = str(setup.default_install_dir(v["name"]))
+    return _page(request, 1, v)
+
+
+@router.post("/wizard", response_class=HTMLResponse)
+async def wizard_step(request: Request) -> Response:
+    form = await read_form(request)
+    v = {k: form.get(k, DEFAULTS[k]) for k in FIELDS}
+    step = int(form.get("step", "1"))
+    if step == 4:  # an unchecked checkbox is simply absent from the form
+        v["lan_only"] = form.get("lan_only", "")
+    if step == 1 and "consent" not in form:
+        v["consent"] = ""
+    if form.get("action") == "back":
+        return _page(request, max(1, step - 1), v)
+    try:
+        await run_in_threadpool(validate_step, request, step, v)
+    except ProfileError as e:
+        return _page(request, step, v, str(e))
+    return _page(request, min(step + 1, len(STEPS)), v)
+
+
+def _setup_work(request: Request, profile: Profile, big: bool):
+    store = _store(request)
+
+    def work(progress):
+        setup.run_setup(profile, store, progress, big)
+
+    return work
+
+
+@router.post("/wizard/install")
+async def wizard_install(request: Request) -> Response:
+    form = await read_form(request)
+    v = {k: form.get(k, DEFAULTS[k]) for k in FIELDS}
+    try:
+        profile = build_profile(v)
+        validate_step(request, 2, v)
+        store = _store(request)
+        if not store.exists(profile.name):
+            store.create(profile)
+    except ProfileError as e:
+        return _page(request, 5, v, str(e))
+    request.app.state.jobs.start(profile.name, _setup_work(request, profile, v["consent"] == "on"))
+    return RedirectResponse(f"/wizard/install/{profile.name}", status_code=303)
+
+
+@router.get("/wizard/install/{name}", response_class=HTMLResponse)
+def install_page(request: Request, name: str) -> HTMLResponse:
+    if not request.app.state.jobs.get(name):
+        raise HTTPException(404, "No setup is running for that server.")
+    return _render(request, "wizard_install.html", {"name": name})
+
+
+@router.get("/wizard/job/{name}", response_class=HTMLResponse)
+def job_fragment(request: Request, name: str) -> HTMLResponse:
+    job = request.app.state.jobs.get(name)
+    if not job:
+        raise HTTPException(404)
+    ctx: dict = {"job": job, "name": name, "tail": job.lines[-40:]}
+    if job.state == "done":
+        p = _store(request).load(name)
+        ctx.update(address=setup.join_address(p), steam_url=setup.steam_join_url(p))
+    return _render(request, "wizard_job.html", ctx)
+
+
+@router.post("/wizard/retry/{name}")
+async def retry(request: Request, name: str) -> Response:
+    form = await read_form(request)
+    try:
+        p = _store(request).load(name)
+    except ProfileError as e:
+        raise HTTPException(404, str(e)) from e
+    request.app.state.jobs.start(name, _setup_work(request, p, form.get("consent") == "on"))
+    return RedirectResponse(f"/wizard/install/{name}", status_code=303)
+
+
+async def _card(request: Request, name: str) -> dict:
+    try:
+        p = _store(request).load(name)
+    except ProfileError:
+        return {"name": name, "light": "grey", "line": "Profile is damaged"}
+    run = request.app.state.manager.status(name)
+    if not run.running:
+        job = request.app.state.jobs.get(name)
+        if job and job.state == "running":
+            return {"name": name, "light": "amber", "line": "Installing..."}
+        return {"name": name, "light": "grey", "line": run.note or "Stopped"}
+    info = await run_in_threadpool(query_server, p)
+    if info is None:
+        return {"name": name, "light": "amber", "line": "Starting up..."}
+    return {
+        "name": name,
+        "light": "green",
+        "line": f"{info.map} - {info.players}/{info.max_players} players",
+    }
+
+
+@router.get("/cards", response_class=HTMLResponse)
+async def cards(request: Request) -> HTMLResponse:
+    names = _store(request).list()
+    items = await asyncio.gather(*(_card(request, n) for n in names))
+    return _render(request, "cards.html", {"cards": items})
