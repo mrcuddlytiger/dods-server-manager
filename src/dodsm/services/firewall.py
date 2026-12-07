@@ -13,6 +13,7 @@ from pathlib import Path
 
 from dodsm.services.netinfo import is_private, lan_interfaces
 from dodsm.services.profiles import Profile
+from dodsm.services.winproc import NO_WINDOW
 
 PROTOCOLS = ("UDP", "TCP")
 
@@ -51,7 +52,10 @@ def rule_exists(profile: Profile, run: Callable = subprocess.run) -> bool | None
         for proto in PROTOCOLS:
             cmd = ["netsh", "advfirewall", "firewall", "show", "rule"]
             cmd.append(f"name={rule_name(profile, proto)}")
-            out = run(cmd, capture_output=True, text=True, timeout=15, check=False)
+            out = run(
+                cmd, capture_output=True, text=True, timeout=15, check=False,
+                creationflags=NO_WINDOW,
+            )  # fmt: skip
             if out.returncode != 0 or "No rules match" in out.stdout:
                 return False
         return True

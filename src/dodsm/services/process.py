@@ -25,6 +25,7 @@ from dodsm.services.profiles import Profile, ProfileError, ProfileStore, get_rco
 from dodsm.services.query import query_server
 from dodsm.services.rcon import rcon_quit
 from dodsm.services.updates import latest_build
+from dodsm.services.winproc import hide_windows_of
 
 LOG_KEEP = 5  # server.log plus 4 older ones
 
@@ -182,6 +183,11 @@ class ProcessManager:
             },
         )
         self._children[name] = popen
+        if Path(cmd[0]).name.lower().startswith("srcds"):
+            # srcds draws its own console window; the app's Console tab replaces it
+            threading.Thread(
+                target=hide_windows_of, args=(popen.pid,), name=f"dodsm-hide-{name}", daemon=True
+            ).start()
         return self.status(name)
 
     def stop(self, profile: Profile, graceful_wait: float = 10.0, kill_wait: float = 5.0) -> Status:

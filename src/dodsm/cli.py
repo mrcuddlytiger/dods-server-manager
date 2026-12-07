@@ -27,6 +27,7 @@ from dodsm.services.profiles import (
 from dodsm.services.rcon import RconError, run_command
 from dodsm.services.srcds64 import ensure_srcds_win64
 from dodsm.services.steamcmd import InstallError
+from dodsm.services.winproc import hide_windows_of
 
 app = typer.Typer(
     help="Install and manage Day of Defeat: Source dedicated servers.", no_args_is_help=True
@@ -186,6 +187,8 @@ def _server_action(name: str, action: str) -> None:
         st = getattr(mgr, action)(p, *([others] if action != "stop" else []))
     except (ProfileError, ProcessError) as e:
         raise _fail(e) from e
+    if action != "stop" and st.running and st.pid:
+        hide_windows_of(st.pid, timeout=20)  # this command exits, so do the hiding here
     typer.echo(f"{name}: {'running, pid ' + str(st.pid) if st.running else 'stopped'}")
 
 

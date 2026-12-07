@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from dodsm.app import WEB_DIR
+from dodsm.services.winproc import NO_WINDOW
 
 # The script is constant. Paths reach it through environment variables, never through string
 # building, so nothing a user types can become PowerShell code.
@@ -49,6 +50,7 @@ def create_shortcut(kind: str = "Desktop", folder: Path | None = None, run=subpr
         out = run(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command", _SCRIPT],
             capture_output=True, text=True, timeout=30, check=False, env=env,
+            creationflags=NO_WINDOW,
         )  # fmt: skip
     except (OSError, subprocess.TimeoutExpired) as e:
         raise ShortcutError(f"Could not run PowerShell: {e}") from e

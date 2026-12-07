@@ -9,6 +9,8 @@ from pathlib import Path
 import httpx
 import platformdirs
 
+from dodsm.services.winproc import NO_WINDOW
+
 STEAMCMD_URL = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip"
 DODS_APP_ID = "232290"
 
@@ -68,6 +70,7 @@ def run_steamcmd(exe: Path, args: list[str]) -> Iterator[str]:
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         cwd=exe.parent,
+        creationflags=NO_WINDOW,
     )
     assert proc.stdout is not None
     buf = b""

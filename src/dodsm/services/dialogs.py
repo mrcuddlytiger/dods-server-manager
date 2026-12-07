@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from dodsm.services.winproc import NO_WINDOW
+
 _SCRIPT = """
 import sys, tkinter as tk
 from tkinter import filedialog
@@ -44,6 +46,7 @@ def _run(mode: str, initial: str, title: str, pattern: str, timeout: float) -> s
         out = subprocess.run(  # argument list, no shell
             cmd,
             capture_output=True, text=True, timeout=timeout, check=False,
+            creationflags=NO_WINDOW,
         )  # fmt: skip
     except (OSError, subprocess.TimeoutExpired):
         return None
