@@ -11,6 +11,7 @@ import uvicorn
 from dodsm import __version__
 from dodsm.app import create_app
 from dodsm.services import addons as addon_svc
+from dodsm.services import firewall as firewall_svc
 from dodsm.services.config import launch_command, write_config
 from dodsm.services.install import install_server
 from dodsm.services.process import ProcessError, ProcessManager, SupervisorThread
@@ -150,9 +151,13 @@ def profile_delete(name: str, yes: Annotated[bool, typer.Option("--yes")] = Fals
     if not yes:
         typer.confirm(f"Delete profile '{name}'? Server files are not touched.", abort=True)
     try:
-        ProfileStore().delete(name)
+        store = ProfileStore()
+        note = firewall_svc.cleanup_on_delete(store.load(name))
+        store.delete(name)
     except ProfileError as e:
         raise _fail(e) from e
+    if note:
+        typer.secho(note, fg=typer.colors.YELLOW)
     typer.echo(f"Deleted '{name}'.")
 
 
@@ -312,6 +317,49 @@ def addon_verify(name: str) -> None:
         typer.echo(f"{c.name}: {'OK' if c.ok else 'PROBLEM'} - {c.detail}")
     if any(not c.ok for c in checks):
         raise typer.Exit(1)
+
+
+firewall_app = typer.Typer(help="Windows Firewall rule for a server.", no_args_is_help=True)
+app.add_typer(firewall_app, name="firewall")
+
+
+@firewall_app.command("status")
+def firewall_status(name: str) -> None:
+    """Show whether the rule exists, and any exposure warnings."""
+    try:
+        p = ProfileStore().load(name)
+    except ProfileError as e:
+        raise _fail(e) from e
+    state = firewall_svc.rule_exists(p)
+    typer.echo({True: "rule in place", False: "no rule", None: "could not check"}[state])
+    for w in firewall_svc.exposure_warnings(p):
+        typer.secho(f"Warning: {w}", fg=typer.colors.YELLOW)
+
+
+@firewall_app.command("apply")
+def firewall_apply(name: str, yes: Annotated[bool, typer.Option("--yes")] = False) -> None:
+    """Allow the game port (UDP+TCP) from your local network only. Asks Windows for permission."""
+    try:
+        p = ProfileStore().load(name)
+        if not yes:
+            typer.echo(firewall_svc.add_script(p))
+            typer.confirm(
+                "Add these Windows Firewall rules? Windows will ask for permission.", abort=True
+            )
+        firewall_svc.apply_rule(p)
+    except (ProfileError, firewall_svc.FirewallError) as e:
+        raise _fail(e) from e
+    typer.echo("Firewall rule added.")
+
+
+@firewall_app.command("remove")
+def firewall_remove(name: str) -> None:
+    """Remove the rule again. Asks Windows for permission."""
+    try:
+        firewall_svc.delete_rule(ProfileStore().load(name))
+    except (ProfileError, firewall_svc.FirewallError) as e:
+        raise _fail(e) from e
+    typer.echo("Firewall rule removed.")
 
 
 @app.command("app")

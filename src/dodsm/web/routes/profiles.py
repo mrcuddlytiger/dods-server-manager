@@ -2,7 +2,7 @@
 
 import hmac
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, quote
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -15,6 +15,8 @@ from dodsm.services.addons import (
     waypoints_dir,
 )
 from dodsm.services.config import launch_args, write_config
+from dodsm.services.firewall import cleanup_on_delete, exposure_warnings, rule_exists
+from dodsm.services.netinfo import lan_interfaces
 from dodsm.services.process import ProcessError
 from dodsm.services.profiles import (
     Profile,
@@ -119,6 +121,8 @@ def detail(
     run_error: str = "",
     addon_notice: str = "",
     addon_error: str = "",
+    net_notice: str = "",
+    net_error: str = "",
 ) -> HTMLResponse:
     try:
         p = _store(request).load(name)
@@ -138,6 +142,11 @@ def detail(
             "addon_notice": addon_notice,
             "addon_error": addon_error,
             "addon_rows": addon_rows(p),
+            "net_notice": net_notice,
+            "net_error": net_error,
+            "interfaces": lan_interfaces(),
+            "warnings": exposure_warnings(p),
+            "fw_rule": rule_exists(p),
             "rcbot": next((a for a in p.addons if a.name == "rcbot2"), None),
             "voting": voting_state(p),
             "waypoints": str(waypoints_dir(p)),
@@ -194,10 +203,12 @@ async def copy(request: Request, name: str) -> Response:
 async def delete(request: Request, name: str) -> Response:
     await read_form(request)
     try:
+        profile = _store(request).load(name)
+        note = await run_in_threadpool(cleanup_on_delete, profile)
         _store(request).delete(name)
     except ProfileError as e:
         raise HTTPException(404, str(e)) from e
-    return RedirectResponse("/", status_code=303)
+    return RedirectResponse(f"/?notice={quote(note)}" if note else "/", status_code=303)
 
 
 def perform_action(app, name: str, action: str) -> None:

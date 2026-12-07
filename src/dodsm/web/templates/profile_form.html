@@ -14,7 +14,12 @@
   <label>Server name (hostname) <input name="hostname" value="{{ p.hostname }}"></label>
   {{ folder_field("install_dir", p.install_dir, "Install folder") }}
   <label>Game port <input name="game_port" value="{{ p.game_port }}"></label>
-  <label>Bind IP (optional) <input name="bind_ip" value="{{ p.bind_ip or '' }}"></label>
+  <label>Bind to (network adapter)
+    <select name="bind_ip">
+      <option value="" {% if not p.bind_ip %}selected{% endif %}>Automatic</option>
+      {% for name, ip in interfaces %}<option value="{{ ip }}" {% if p.bind_ip == ip %}selected{% endif %}>{{ name }} - {{ ip }}</option>{% endfor %}
+      {% if p.bind_ip and p.bind_ip not in interfaces|map(attribute=1)|list %}<option value="{{ p.bind_ip }}" selected>{{ p.bind_ip }} (not found on this PC)</option>{% endif %}
+    </select></label>
   <label>Max players <input name="max_players" value="{{ p.max_players }}"></label>
   <label class="check"><input type="checkbox" name="lan_only" {% if p.lan_only %}checked{% endif %}> LAN only (only players on your network can see and join)</label>
   <label>Start map <input name="start_map" value="{{ p.start_map }}"></label>
@@ -49,6 +54,18 @@
 </form>
 {% endif %}
 {% if log %}<pre class="mono">{{ log|join("\n") }}</pre>{% endif %}
+
+<h3 id="network">Network and firewall</h3>
+{% if net_error %}<pre class="error">{{ net_error }}</pre>{% endif %}
+{% if net_notice %}<p class="ok">{{ net_notice }}</p>{% endif %}
+{% for w in warnings %}<p class="notice">{{ w }}</p>{% endfor %}
+<p>Windows Firewall rule for port {{ p.game_port }} (UDP and TCP, local network only):
+  <strong>{% if fw_rule is none %}could not be checked{% elif fw_rule %}in place{% else %}not added{% endif %}</strong></p>
+<p class="sub">Optional. Joining from another PC already worked without it during testing; the rule makes that explicit and keeps it limited to your home network. Windows will ask for administrator permission when you press the button.</p>
+<form class="inline" method="post" action="/profiles/{{ p.name }}/firewall/{% if fw_rule %}remove{% else %}add{% endif %}">
+  <input type="hidden" name="csrf" value="{{ token }}">
+  <button class="btn secondary" type="submit">{% if fw_rule %}Remove firewall rule{% else %}Allow my home network through the firewall{% endif %}</button>
+</form>
 
 <h3 id="addons">Add-ons</h3>
 {% if addon_error %}<pre class="error">{{ addon_error }}</pre>{% endif %}

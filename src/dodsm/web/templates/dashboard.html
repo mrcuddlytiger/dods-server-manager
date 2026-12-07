@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h2>Servers</h2>
+{% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
 <div id="cards" hx-get="/cards" hx-trigger="load, every 5s" hx-swap="innerHTML"></div>
 <p>
   <a class="btn" href="/wizard">New server (setup wizard)</a>
