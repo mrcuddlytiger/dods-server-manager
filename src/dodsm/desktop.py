@@ -29,7 +29,7 @@ def already_running(port: int) -> bool:
 
 
 def start_server(port: int) -> tuple[uvicorn.Server, SupervisorThread, FastAPI]:
-    app = create_app()
+    app = create_app(check_updates=True)
     supervisor = SupervisorThread(app.state.supervisor)
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
     server = uvicorn.Server(config)

@@ -26,6 +26,9 @@
   <label>Map cycle (one map per line)
     <textarea name="mapcycle" rows="5">{{ p.mapcycle|join("\n") }}</textarea></label>
   <label>Message of the day <textarea name="motd" rows="3">{{ p.motd }}</textarea></label>
+  <label class="check"><input type="checkbox" name="auto_on_crash" {% if p.restart.auto_on_crash %}checked{% endif %}> Restart the server automatically if it crashes</label>
+  <label>Restart every day at (24-hour time, for example 05:00; leave empty for never)
+    <input name="daily_at" value="{{ p.restart.daily_at or '' }}" placeholder="05:00"></label>
   <label>Extra server.cfg lines <textarea name="extra_cfg" rows="5">{{ p.extra_cfg }}</textarea></label>
   <label>Extra launch arguments (one per line)
     <textarea name="extra_args" rows="2">{{ p.extra_args|join("\n") }}</textarea></label>
@@ -54,6 +57,44 @@
 </form>
 {% endif %}
 {% if log %}<pre class="mono">{{ log|join("\n") }}</pre>{% endif %}
+
+<h3 id="maps">Maps</h3>
+{% if maint_error %}<pre class="error">{{ maint_error }}</pre>{% endif %}
+{% if maint_notice %}<p class="ok">{{ maint_notice }}</p>{% endif %}
+{% for m in map_problems %}<p class="notice">{{ m }}</p>{% endfor %}
+{% if maps %}
+<table class="checks">
+  {% for m in maps %}<tr><td>{{ m.name }}</td><td class="sub">{{ m.size_mb }} MB{% if m.custom %} - custom{% endif %}</td>
+    <td>{% if m.custom %}<form class="inline" method="post" action="/profiles/{{ p.name }}/maps/remove/{{ m.name }}"><input type="hidden" name="csrf" value="{{ token }}"><button class="btn secondary" type="submit">Remove</button></form>{% endif %}</td></tr>{% endfor %}
+</table>
+{% else %}<p class="sub">Install the server to see its maps.</p>{% endif %}
+<form class="inline" method="post" action="/profiles/{{ p.name }}/maps/add">
+  <input type="hidden" name="csrf" value="{{ token }}">
+  <button class="btn secondary" type="submit">Add a custom map (.bsp)...</button>
+</form>
+<p class="sub">After adding a map, list it in the map cycle above and save. Players without the map need it downloaded (not handled by this app yet).</p>
+
+<h3 id="backups">Backups</h3>
+<form class="inline" method="post" action="/profiles/{{ p.name }}/backups/create">
+  <input type="hidden" name="csrf" value="{{ token }}">
+  <button class="btn secondary" type="submit">Back up settings and configs now</button>
+</form>
+{% for b in backups %}
+  <form class="inline" method="post" action="/profiles/{{ p.name }}/backups/restore" onsubmit="return confirm('Restore this backup? Current settings and config files are replaced.')">
+    <input type="hidden" name="csrf" value="{{ token }}"><input type="hidden" name="backup" value="{{ b.path.stem }}">
+    {{ b.created.strftime("%d %b %Y %H:%M") }} ({{ b.size_kb }} KB) <button class="btn secondary" type="submit">Restore</button>
+  </form>
+{% else %}<p class="sub">No backups yet. A backup is also made before each daily restart and each update. Passwords are never included.</p>{% endfor %}
+
+<h3 id="updates">Server updates</h3>
+<p>Installed build: <span class="mono">{{ installed_build or "unknown" }}</span>
+  {% if latest_build and installed_build and latest_build != installed_build %}- <strong class="ok">update available ({{ latest_build }})</strong>{% elif latest_build %}- up to date{% endif %}</p>
+<form class="inline" method="post" action="/profiles/{{ p.name }}/updates/check">
+  <input type="hidden" name="csrf" value="{{ token }}"><button class="btn secondary" type="submit">Check for updates</button>
+</form>
+<form class="inline" method="post" action="/profiles/{{ p.name }}/updates/apply" onsubmit="return confirm('Update now? A running server is stopped, backed up, updated and started again.')">
+  <input type="hidden" name="csrf" value="{{ token }}"><button class="btn secondary" type="submit">Update now</button>
+</form>
 
 <h3 id="network">Network and firewall</h3>
 {% if net_error %}<pre class="error">{{ net_error }}</pre>{% endif %}

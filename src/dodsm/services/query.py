@@ -15,6 +15,7 @@ class ServerInfo:
     players: int
     max_players: int
     player_names: list[str] = field(default_factory=list)
+    bots: int = 0
 
 
 def query_server(profile: Profile, timeout: float = 2.0) -> ServerInfo | None:
@@ -31,4 +32,5 @@ def query_server(profile: Profile, timeout: float = 2.0) -> ServerInfo | None:
         players=info.player_count,
         max_players=info.max_players,
         player_names=names,
+        bots=int(getattr(info, "bot_count", 0) or 0),
     )

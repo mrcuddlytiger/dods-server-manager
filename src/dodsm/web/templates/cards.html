@@ -4,6 +4,7 @@
   <div class="card">
     <div><span class="light {{ c.light }}"></span><strong>{{ c.name }}</strong></div>
     <div class="sub">{{ c.line }}</div>
+    {% if c.update %}<div class="notice small">Server update available - open Edit to update</div>{% endif %}
     {% if c.error %}<div class="error small">{{ c.error }}</div>{% endif %}
     <div class="row actions">
       {% if c.installing %}

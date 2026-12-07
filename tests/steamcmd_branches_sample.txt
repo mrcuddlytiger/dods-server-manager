@@ -1,0 +1,24 @@
+		"branches"
+		{
+			"public"
+			{
+				"buildid"		"25338204"
+				"timeupdated"		"1789579442"
+				"timebuildupdated"		"1789531484"
+			}
+			"prerelease"
+			{
+				"buildid"		"25338204"
+				"description"		"Latest available build"
+				"timeupdated"		"1789579435"
+				"timebuildupdated"		"1789531484"
+			}
+			"previous_build"
+			{
+				"buildid"		"6936591"
+				"description"		"Previous Build"
+				"timeupdated"		"1739908391"
+				"timebuildupdated"		"1624671530"
+			}
+		}
+	}

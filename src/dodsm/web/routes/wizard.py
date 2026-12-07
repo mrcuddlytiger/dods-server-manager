@@ -11,6 +11,7 @@ from dodsm.services import setup
 from dodsm.services.process import ProcessError
 from dodsm.services.profiles import NAME_RE, AddonSpec, Profile, ProfileError
 from dodsm.services.query import query_server
+from dodsm.services.updates import installed_build
 from dodsm.web.routes.profiles import _render, _store, perform_action, read_form
 
 router = APIRouter()
@@ -183,6 +184,12 @@ async def _card(request: Request, name: str, errors: dict[str, str] | None = Non
     card["error"] = (errors or {}).get(name, "")
     card["running"] = card["light"] in ("green", "amber") and card["line"] != "Installing..."
     card["installing"] = card["line"] == "Installing..."
+    latest = request.app.state.supervisor.latest_build
+    try:
+        have = installed_build(_store(request).load(name).install_dir)
+    except ProfileError:
+        have = None
+    card["update"] = bool(latest and have and latest != have)
     return card
 
 

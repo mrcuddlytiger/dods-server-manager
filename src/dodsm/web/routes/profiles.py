@@ -14,8 +14,10 @@ from dodsm.services.addons import (
     map_voting_enabled,
     waypoints_dir,
 )
+from dodsm.services.backup import list_backups
 from dodsm.services.config import launch_args, write_config
 from dodsm.services.firewall import cleanup_on_delete, exposure_warnings, rule_exists
+from dodsm.services.maps import list_maps, mapcycle_problems
 from dodsm.services.netinfo import lan_interfaces
 from dodsm.services.process import ProcessError
 from dodsm.services.profiles import (
@@ -25,6 +27,7 @@ from dodsm.services.profiles import (
     get_rcon_password,
     set_rcon_password,
 )
+from dodsm.services.updates import installed_build
 
 router = APIRouter()
 
@@ -65,6 +68,10 @@ def form_to_settings(form: dict[str, str]) -> dict:
         "motd": form.get("motd", ""),
         "extra_cfg": form.get("extra_cfg", ""),
         "extra_args": _lines(form.get("extra_args", "")),
+        "restart": {
+            "auto_on_crash": form.get("auto_on_crash") == "on",
+            "daily_at": form.get("daily_at", "").strip() or None,
+        },
     }
     for key in ("game_port", "max_players"):
         try:
@@ -112,6 +119,34 @@ def form_to_settings_safe(form: dict[str, str]) -> dict:
         return {"install_dir": Path(form.get("install_dir", ""))}
 
 
+def detail_context(request: Request, p: Profile, **extra) -> dict:
+    """Everything the profile page needs. Used for the normal page and for error re-renders."""
+    manager = request.app.state.manager
+    ctx = {
+        "p": p, "is_new": False, "error": None, "saved": False, "applied": [],
+        "run_error": "", "addon_notice": "", "addon_error": "", "net_notice": "",
+        "net_error": "", "maint_notice": "", "maint_error": "",
+        "has_password": get_rcon_password(p) is not None,
+        "launch": " ".join(launch_args(p)),
+        "run": manager.status(p.name),
+        "log": manager.tail_log(p.name, 15),
+        "addon_rows": addon_rows(p),
+        "maps": list_maps(p),
+        "map_problems": mapcycle_problems(p),
+        "backups": list_backups(p.name, manager.data_dir),
+        "installed_build": installed_build(p.install_dir),
+        "latest_build": request.app.state.supervisor.latest_build,
+        "interfaces": lan_interfaces(),
+        "warnings": exposure_warnings(p),
+        "fw_rule": rule_exists(p),
+        "rcbot": next((a for a in p.addons if a.name == "rcbot2"), None),
+        "voting": voting_state(p),
+        "waypoints": str(waypoints_dir(p)),
+    }  # fmt: skip
+    ctx.update(extra)
+    return ctx
+
+
 @router.get("/profiles/{name}", response_class=HTMLResponse)
 def detail(
     request: Request,
@@ -123,6 +158,8 @@ def detail(
     addon_error: str = "",
     net_notice: str = "",
     net_error: str = "",
+    maint_notice: str = "",
+    maint_error: str = "",
 ) -> HTMLResponse:
     try:
         p = _store(request).load(name)
@@ -131,26 +168,12 @@ def detail(
     return _render(
         request,
         "profile_form.html",
-        {
-            "p": p, "is_new": False, "error": None, "saved": bool(saved),
-            "applied": applied.split("|") if applied else [],
-            "has_password": get_rcon_password(p) is not None,
-            "launch": " ".join(launch_args(p)),
-            "run": request.app.state.manager.status(p.name),
-            "log": request.app.state.manager.tail_log(p.name, 15),
-            "run_error": run_error,
-            "addon_notice": addon_notice,
-            "addon_error": addon_error,
-            "addon_rows": addon_rows(p),
-            "net_notice": net_notice,
-            "net_error": net_error,
-            "interfaces": lan_interfaces(),
-            "warnings": exposure_warnings(p),
-            "fw_rule": rule_exists(p),
-            "rcbot": next((a for a in p.addons if a.name == "rcbot2"), None),
-            "voting": voting_state(p),
-            "waypoints": str(waypoints_dir(p)),
-        },
+        detail_context(
+            request, p, saved=bool(saved), applied=applied.split("|") if applied else [],
+            run_error=run_error, addon_notice=addon_notice, addon_error=addon_error,
+            net_notice=net_notice, net_error=net_error,
+            maint_notice=maint_notice, maint_error=maint_error,
+        ),
     )  # fmt: skip
 
 
@@ -168,7 +191,7 @@ async def save(request: Request, name: str) -> Response:
         return _render(
             request,
             "profile_form.html",
-            {"p": current, "is_new": False, "error": str(e), "launch": "", "applied": []},
+            detail_context(request, current, error=str(e)),
             422,
         )
     return RedirectResponse(f"/profiles/{name}?saved=1", status_code=303)

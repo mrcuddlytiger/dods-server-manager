@@ -11,7 +11,10 @@ import uvicorn
 from dodsm import __version__
 from dodsm.app import create_app
 from dodsm.services import addons as addon_svc
+from dodsm.services import backup as backup_svc
 from dodsm.services import firewall as firewall_svc
+from dodsm.services import maps as map_svc
+from dodsm.services import updates as update_svc
 from dodsm.services.config import launch_command, write_config
 from dodsm.services.install import install_server
 from dodsm.services.process import ProcessError, ProcessManager, SupervisorThread
@@ -319,6 +322,102 @@ def addon_verify(name: str) -> None:
         raise typer.Exit(1)
 
 
+maps_app = typer.Typer(help="Maps on a server.", no_args_is_help=True)
+app.add_typer(maps_app, name="maps")
+
+
+@maps_app.command("list")
+def maps_list(name: str) -> None:
+    """List maps the server can load, and problems with the map cycle."""
+    try:
+        p = ProfileStore().load(name)
+    except ProfileError as e:
+        raise _fail(e) from e
+    for m in map_svc.list_maps(p):
+        typer.echo(f"{m.name}  {m.size_mb} MB{'  (custom)' if m.custom else ''}")
+    for problem in map_svc.mapcycle_problems(p):
+        typer.secho(f"Problem: {problem}", fg=typer.colors.YELLOW)
+
+
+@maps_app.command("add")
+def maps_add(name: str, file: Path, overwrite: bool = False) -> None:
+    """Copy a custom map (.bsp) into the server."""
+    try:
+        target = map_svc.add_map(ProfileStore().load(name), file, overwrite)
+    except (ProfileError, map_svc.MapError) as e:
+        raise _fail(e) from e
+    typer.echo(
+        f"Added {target.stem}. Add it to the map cycle with: dodsm profile set {name} mapcycle ..."
+    )
+
+
+@maps_app.command("remove")
+def maps_remove(name: str, map_name: str) -> None:
+    """Remove a custom map (stock maps cannot be removed)."""
+    try:
+        map_svc.remove_custom_map(ProfileStore().load(name), map_name)
+    except (ProfileError, map_svc.MapError) as e:
+        raise _fail(e) from e
+    typer.echo(f"Removed {map_name}.")
+
+
+backup_app = typer.Typer(help="Config backups.", no_args_is_help=True)
+app.add_typer(backup_app, name="backup")
+
+
+@backup_app.command("create")
+def backup_create(name: str) -> None:
+    """Back up the profile and its config files (passwords are not included)."""
+    try:
+        typer.echo(backup_svc.create_backup(ProfileStore().load(name)))
+    except ProfileError as e:
+        raise _fail(e) from e
+
+
+@backup_app.command("list")
+def backup_list(name: str) -> None:
+    for b in backup_svc.list_backups(name):
+        typer.echo(f"{b.path.stem}  {b.created:%d %b %Y %H:%M}  {b.size_kb} KB")
+
+
+@backup_app.command("restore")
+def backup_restore(name: str, backup: str) -> None:
+    """Restore a backup by its id (see `backup list`)."""
+    found = next((b for b in backup_svc.list_backups(name) if b.path.stem == backup), None)
+    if found is None:
+        raise _fail(backup_svc.BackupError(f"No backup '{backup}'. See: dodsm backup list {name}"))
+    try:
+        backup_svc.restore_backup(ProfileStore(), name, found.path)
+    except (ProfileError, backup_svc.BackupError) as e:
+        raise _fail(e) from e
+    typer.echo("Restored. Restart the server to use the restored files.")
+
+
+@app.command()
+def update(name: str, apply: Annotated[bool, typer.Option("--apply")] = False) -> None:
+    """Check for a newer DoD:S server build; with --apply, update (the server must be stopped)."""
+    store, mgr = ProfileStore(), ProcessManager()
+    try:
+        p = store.load(name)
+        status = update_svc.check_update(p.install_dir)
+    except (ProfileError, InstallError) as e:
+        raise _fail(e) from e
+    typer.echo(f"installed build {status.installed}, latest {status.latest}")
+    if not status.available:
+        typer.echo("Up to date." if status.latest else "Could not read the latest version.")
+        return
+    if not apply:
+        typer.echo(f"Update available. Run: dodsm update {name} --apply")
+        return
+    if mgr.status(name).running:
+        raise _fail(ProcessError(f"Stop '{name}' first (dodsm stop {name}), then update."))
+    backup_svc.create_backup(p)
+    try:
+        install_server(p.install_dir, progress=typer.echo)
+    except InstallError as e:
+        raise _fail(e) from e
+
+
 firewall_app = typer.Typer(help="Windows Firewall rule for a server.", no_args_is_help=True)
 app.add_typer(firewall_app, name="firewall")
 
@@ -385,6 +484,6 @@ def ui(
     if not no_browser:
         threading.Timer(1.0, webbrowser.open, args=(url,)).start()
     typer.echo(f"DoD:S Server Manager running at {url} (Ctrl+C to stop)")
-    web = create_app()
+    web = create_app(check_updates=True)
     SupervisorThread(web.state.supervisor).start()
     uvicorn.run(web, host="127.0.0.1", port=port, log_level="warning")

@@ -9,18 +9,14 @@ import platformdirs
 from dodsm.services.addons import install_addon
 from dodsm.services.config import write_config
 from dodsm.services.install import MIN_FREE_GB, install_server
+from dodsm.services.maps import STOCK_MAPS
 from dodsm.services.netinfo import server_host
 from dodsm.services.profiles import Profile, ProfileStore, get_rcon_password
 from dodsm.services.srcds64 import DOWNLOAD_WARNING, EXE_NAME, ensure_srcds_win64, find_existing
 from dodsm.services.steamcmd import STEAMCMD_URL, Progress, free_space_gb
 
-# Maps shipped with DoD:S (checked against the installed dod/maps folder once installed).
-START_MAPS = [
-    "dod_anzio", "dod_avalanche", "dod_charlie", "dod_chemille", "dod_donner", "dod_escape",
-    "dod_falaise", "dod_flash", "dod_glider", "dod_jagd", "dod_kalt", "dod_kraftstoff",
-    "dod_merderet", "dod_northbound", "dod_saints", "dod_sevastopol", "dod_switch",
-    "dod_vicenza", "dod_zalec",
-]  # fmt: skip
+# The maps a fresh server can load (see services/maps.py).
+START_MAPS = STOCK_MAPS
 
 
 @dataclass

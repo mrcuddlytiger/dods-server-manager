@@ -9,17 +9,22 @@ import json
 import socket
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 import platformdirs
 import psutil
 
+from dodsm.services.backup import create_backup
 from dodsm.services.config import launch_command, write_config
 from dodsm.services.profiles import Profile, ProfileError, ProfileStore, get_rcon_password
+from dodsm.services.query import query_server
 from dodsm.services.rcon import rcon_quit
+from dodsm.services.updates import latest_build
 
 LOG_KEEP = 5  # server.log plus 4 older ones
 
@@ -242,8 +247,14 @@ class Supervisor:
         max_restarts: int = 3,
         window: float = 300.0,
         clock: Callable[[], float] = time.time,
+        check_updates: bool = False,
+        query: Callable = query_server,
     ) -> None:
         self.manager, self.store = manager, store
+        self.check_updates, self.query = check_updates, query
+        self.latest_build: str | None = None
+        self._last_update_check = 0.0
+        self._update_thread: threading.Thread | None = None
         self.max_restarts, self.window, self.clock = max_restarts, window, clock
         self._restarts: dict[str, list[float]] = {}
         self.events: list[str] = []
@@ -259,11 +270,15 @@ class Supervisor:
                 profiles.append(self.store.load(name))
             except ProfileError:
                 continue
+        self._maybe_check_updates(self.clock())
         for p in profiles:
             st = self.manager.status(p.name)
-            if st.running or not st.desired or not p.restart.auto_on_crash:
-                continue
             now = self.clock()
+            if st.running:
+                self._scheduled_restart(p, st, profiles, now)
+                continue
+            if not st.desired or not p.restart.auto_on_crash:
+                continue
             recent = [t for t in self._restarts.get(p.name, []) if now - t < self.window]
             if len(recent) >= self.max_restarts:
                 self._give_up(p, f"crashed {len(recent)} times in {self.window / 60:.0f} minutes")
@@ -276,6 +291,45 @@ class Supervisor:
             except ProcessError as e:
                 self._restarts[p.name] = [*recent, now]
                 self._note(f"restart of '{p.name}' failed: {e}")
+
+    def _scheduled_restart(self, p: Profile, st, profiles: list[Profile], now: float) -> None:
+        """Restart once a day at restart.daily_at, after a backup, waiting for humans to leave."""
+        if not p.restart.daily_at or st.started_at is None:
+            return
+        hour, minute = (int(x) for x in p.restart.daily_at.split(":"))
+        due = (
+            datetime.fromtimestamp(now)
+            .replace(hour=hour, minute=minute, second=0, microsecond=0)
+            .timestamp()
+        )
+        if now < due or st.started_at >= due:
+            return  # not time yet, or it already restarted since the scheduled time
+        if now < due + 3600:  # give players up to an hour to finish
+            info = self.query(p)
+            if info is not None and info.players - info.bots > 0:
+                return
+        try:
+            create_backup(p, self.manager.data_dir)
+            self._note(f"daily restart of '{p.name}'")
+            self.manager.restart(self.store.ensure_rcon(p), profiles)
+        except Exception as e:  # keep supervising the other servers
+            self._note(f"daily restart of '{p.name}' failed: {e}")
+
+    def _maybe_check_updates(self, now: float) -> None:
+        if not self.check_updates or now - self._last_update_check < 86400:
+            return
+        if self._update_thread is not None and self._update_thread.is_alive():
+            return
+        self._last_update_check = now
+
+        def work() -> None:
+            try:
+                self.latest_build = latest_build()
+            except Exception as e:  # offline, no SteamCMD yet...
+                self._note(f"update check failed: {e}")
+
+        self._update_thread = threading.Thread(target=work, name="dodsm-updates", daemon=True)
+        self._update_thread.start()
 
     def _give_up(self, p: Profile, why: str) -> None:
         state = self.manager._read(p.name)
