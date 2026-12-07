@@ -1,10 +1,23 @@
 {% if cards %}
 <div class="cards">
   {% for c in cards %}
-  <a class="card" href="/profiles/{{ c.name }}">
-    <span class="light {{ c.light }}"></span><strong>{{ c.name }}</strong>
+  <div class="card">
+    <div><span class="light {{ c.light }}"></span><strong>{{ c.name }}</strong></div>
     <div class="sub">{{ c.line }}</div>
-  </a>
+    {% if c.error %}<div class="error small">{{ c.error }}</div>{% endif %}
+    <div class="row actions">
+      {% if c.installing %}
+        <a class="btn secondary" href="/wizard/install/{{ c.name }}">Progress</a>
+      {% elif c.running %}
+        <button class="btn danger" hx-post="/cards/{{ c.name }}/stop" hx-target="#cards" hx-swap="innerHTML" hx-disabled-elt="this">Stop</button>
+        <button class="btn secondary" hx-post="/cards/{{ c.name }}/restart" hx-target="#cards" hx-swap="innerHTML" hx-disabled-elt="this">Restart</button>
+      {% else %}
+        <button class="btn" hx-post="/cards/{{ c.name }}/start" hx-target="#cards" hx-swap="innerHTML" hx-disabled-elt="this">Start</button>
+      {% endif %}
+      <a class="btn secondary" href="/profiles/{{ c.name }}">Edit</a>
+      <a class="btn secondary" href="/profiles/{{ c.name }}/console">Console</a>
+    </div>
+  </div>
   {% endfor %}
 </div>
 {% else %}

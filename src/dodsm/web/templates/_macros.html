@@ -1,0 +1,12 @@
+{% macro folder_field(field, value, label) %}
+<div id="pick-{{ field }}" class="pick">
+  <label>{{ label }}
+    <span class="pickrow">
+      <input name="{{ field }}" value="{{ value }}">
+      <button class="btn secondary" type="button" hx-post="/pick-folder"
+              hx-include="#pick-{{ field }} input" hx-target="#pick-{{ field }}" hx-swap="outerHTML"
+              hx-vals='{{ {"field": field, "label": label}|tojson }}'>Browse...</button>
+    </span>
+  </label>
+</div>
+{% endmacro %}

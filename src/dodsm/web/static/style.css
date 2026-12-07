@@ -30,3 +30,6 @@ input, textarea { background: #11140f; color: inherit; border: 1px solid #4a5441
 .notice { background: #3a3720; padding: .7rem; border-radius: .3rem; }
 .checks td { padding: .2rem 1rem .2rem 0; } .checks .ok { color: #b8d98a; } .checks .bad { color: #e07070; }
 .empty-state { padding: 1rem 0; } select { background: #11140f; color: inherit; border: 1px solid #4a5441; border-radius: .3rem; padding: .4rem; }
+.pickrow { display: flex; gap: .5rem; } .pickrow input { flex: 1; }
+.card { display: grid; gap: .5rem; } .actions { flex-wrap: wrap; } .actions .btn { padding: .35rem .8rem; }
+.error.small { padding: .4rem; font-size: .85rem; }

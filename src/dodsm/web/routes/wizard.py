@@ -8,9 +8,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from dodsm.services import setup
+from dodsm.services.process import ProcessError
 from dodsm.services.profiles import NAME_RE, Profile, ProfileError
 from dodsm.services.query import query_server
-from dodsm.web.routes.profiles import _render, _store, read_form
+from dodsm.web.routes.profiles import _render, _store, perform_action, read_form
 
 router = APIRouter()
 
@@ -153,7 +154,15 @@ async def retry(request: Request, name: str) -> Response:
     return RedirectResponse(f"/wizard/install/{name}", status_code=303)
 
 
-async def _card(request: Request, name: str) -> dict:
+async def _card(request: Request, name: str, errors: dict[str, str] | None = None) -> dict:
+    card = await _card_state(request, name)
+    card["error"] = (errors or {}).get(name, "")
+    card["running"] = card["light"] in ("green", "amber") and card["line"] != "Installing..."
+    card["installing"] = card["line"] == "Installing..."
+    return card
+
+
+async def _card_state(request: Request, name: str) -> dict:
     try:
         p = _store(request).load(name)
     except ProfileError:
@@ -174,8 +183,26 @@ async def _card(request: Request, name: str) -> dict:
     }
 
 
+async def _cards_page(request: Request, errors: dict[str, str] | None = None) -> HTMLResponse:
+    names = _store(request).list()
+    items = await asyncio.gather(*(_card(request, n, errors) for n in names))
+    return _render(request, "cards.html", {"cards": items})
+
+
 @router.get("/cards", response_class=HTMLResponse)
 async def cards(request: Request) -> HTMLResponse:
-    names = _store(request).list()
-    items = await asyncio.gather(*(_card(request, n) for n in names))
-    return _render(request, "cards.html", {"cards": items})
+    return await _cards_page(request)
+
+
+@router.post("/cards/{name}/{action}", response_class=HTMLResponse)
+async def card_action(request: Request, name: str, action: str) -> HTMLResponse:
+    """Start/stop/restart from a dashboard card; returns the refreshed cards."""
+    if action not in ("start", "stop", "restart"):
+        raise HTTPException(404)
+    await read_form(request)
+    errors: dict[str, str] = {}
+    try:
+        await run_in_threadpool(perform_action, request.app, name, action)
+    except (ProfileError, ProcessError) as e:
+        errors[name] = str(e)
+    return await _cards_page(request, errors)

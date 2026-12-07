@@ -13,6 +13,7 @@ from dodsm.services.jobs import JobRunner
 from dodsm.services.process import ProcessManager, Supervisor
 from dodsm.services.profiles import ProfileStore
 from dodsm.web.routes import console as console_routes
+from dodsm.web.routes import dialogs as dialog_routes
 from dodsm.web.routes import profiles as profile_routes
 from dodsm.web.routes import wizard as wizard_routes
 
@@ -44,6 +45,7 @@ def create_app(store: ProfileStore | None = None, manager: ProcessManager | None
         )
 
     app.include_router(wizard_routes.router)
+    app.include_router(dialog_routes.router)
     app.include_router(console_routes.router)
     app.include_router(profile_routes.router)
 

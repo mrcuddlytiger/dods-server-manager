@@ -6,6 +6,7 @@ from urllib.parse import parse_qs
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 from dodsm.services.config import launch_args, write_config
 from dodsm.services.process import ProcessError
@@ -171,18 +172,23 @@ async def delete(request: Request, name: str) -> Response:
     return RedirectResponse("/", status_code=303)
 
 
+def perform_action(app, name: str, action: str) -> None:
+    """Start, stop or restart a server. Blocking: call from a worker thread."""
+    store, mgr = app.state.profiles, app.state.manager
+    p = store.load(name)
+    others = [store.load(n) for n in store.list()]
+    if action != "stop":
+        p = store.ensure_rcon(p)
+    getattr(mgr, action)(p, *([others] if action != "stop" else []))
+
+
 @router.post("/profiles/{name}/{action}")
 async def run_action(request: Request, name: str, action: str) -> Response:
     if action not in ("start", "stop", "restart"):
         raise HTTPException(404)
     await read_form(request)
-    mgr = request.app.state.manager
     try:
-        p = _store(request).load(name)
-        others = [_store(request).load(n) for n in _store(request).list()]
-        if action != "stop":
-            p = _store(request).ensure_rcon(p)
-        getattr(mgr, action)(p, *([others] if action != "stop" else []))
+        await run_in_threadpool(perform_action, request.app, name, action)
     except ProfileError as e:
         raise HTTPException(404, str(e)) from e
     except ProcessError as e:

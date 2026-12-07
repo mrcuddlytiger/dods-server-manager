@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import folder_field %}
 {% block title %}{{ p.name }} - DoD:S Server Manager{% endblock %}
 {% block content %}
 <p><a href="/">&larr; Servers</a></p>
@@ -11,7 +12,7 @@
   <input type="hidden" name="csrf" value="{{ token }}">
   {% if is_new %}<label>Name <input name="name" value="{{ p.name }}"></label>{% endif %}
   <label>Server name (hostname) <input name="hostname" value="{{ p.hostname }}"></label>
-  <label>Install folder <input name="install_dir" value="{{ p.install_dir }}"></label>
+  {{ folder_field("install_dir", p.install_dir, "Install folder") }}
   <label>Game port <input name="game_port" value="{{ p.game_port }}"></label>
   <label>Bind IP (optional) <input name="bind_ip" value="{{ p.bind_ip or '' }}"></label>
   <label>Max players <input name="max_players" value="{{ p.max_players }}"></label>
@@ -60,7 +61,7 @@
 <form method="post" action="/profiles/{{ p.name }}/copy">
   <input type="hidden" name="csrf" value="{{ token }}">
   <label>New name <input name="new_name"></label>
-  <label>Install folder for the copy <input name="new_dir"></label>
+  {{ folder_field("new_dir", "", "Install folder for the copy") }}
   <button class="btn" type="submit">Copy</button>
 </form>
 

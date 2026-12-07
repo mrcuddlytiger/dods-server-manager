@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import folder_field %}
 {% block title %}Setup - DoD:S Server Manager{% endblock %}
 {% macro carry(skip) %}
   {% for k in ["name", "install_dir", "hostname", "max_players", "start_map", "lan_only", "consent"] %}
@@ -39,7 +40,7 @@
   {% elif step == 2 %}
     <h3>Name and folder</h3>
     <label>Server name (letters, digits, - and _) <input name="name" value="{{ v.name }}"></label>
-    <label>Install folder <input name="install_dir" value="{{ v.install_dir }}"></label>
+    {{ folder_field("install_dir", v.install_dir, "Install folder") }}
     {% for w in prereq.warnings %}<p class="notice">{{ w }}</p>{% endfor %}
     <p class="sub">{{ "%.1f"|format(prereq.free_gb) }} GB free on that drive.</p>
     {{ carry(["name", "install_dir"]) }}
