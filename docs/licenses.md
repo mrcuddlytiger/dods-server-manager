@@ -40,5 +40,8 @@ to the user's copy; nothing here is bundled in this repository or in any install
 
 - `clr_loader` reports "UNKNOWN" in pip-licenses but ships an MIT LICENSE file (checked).
 - Tray icon: `infi.systray` (BSD). `pystray` was rejected because it is LGPL-3.
-- PyInstaller (planned, build-time only) is GPLv2 with an exception that allows distributing built
-  apps under any license.
+- PyInstaller (build-time only, dev dependency) is GPLv2 with an exception that allows distributing
+  built apps under any license; `pyinstaller-hooks-contrib` is Apache-2.0 / GPLv2 and is only used at
+  build time. Neither is shipped in the packaged app as a library. `altgraph`, `pefile`,
+  `pywin32-ctypes` (build helpers) are MIT/BSD.
+- Inno Setup (builds the installer, not a Python dependency) is free for commercial use under its own license.

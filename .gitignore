@@ -5,3 +5,8 @@ __pycache__/
 .ruff_cache/
 dist/
 .claude/settings.local.json
+
+# build output
+packaging/build/
+packaging/dist/
+packaging/dist-installer/

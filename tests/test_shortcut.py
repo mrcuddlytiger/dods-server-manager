@@ -32,3 +32,16 @@ def test_errors_are_friendly():
 
 def test_launcher_prefers_windowless_python():
     assert S.windowless_python().name in ("pythonw.exe", "python.exe", "python", "python3")
+
+
+def test_packaged_app_is_its_own_launcher(monkeypatch, tmp_path):
+    monkeypatch.setattr(S.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(S.sys, "executable", str(tmp_path / "dodsm.exe"))
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen.update(kw["env"])
+        return SimpleNamespace(returncode=0, stdout=str(tmp_path / "x.lnk"), stderr="")
+
+    S.create_shortcut(folder=tmp_path, run=fake_run)
+    assert seen["DODSM_TARGET"] == str(tmp_path / "dodsm.exe") and seen["DODSM_ARGS"] == ""

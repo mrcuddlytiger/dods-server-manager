@@ -19,6 +19,12 @@ else:
 """
 
 
+def run_dialog_script(args: list[str]) -> None:
+    """Run the dialog in this process (used by the packaged app's --dodsm-dialog)."""
+    sys.argv = ["dialog", *args]
+    exec(compile(_SCRIPT, "<dialog>", "exec"), {"__name__": "__main__"})
+
+
 def _nearest_existing(initial: str) -> str:
     if not initial:
         return ""
@@ -30,8 +36,13 @@ def _nearest_existing(initial: str) -> str:
 
 def _run(mode: str, initial: str, title: str, pattern: str, timeout: float) -> str | None:
     try:
+        args = [mode, _nearest_existing(initial), title, pattern]
+        if getattr(sys, "frozen", False):  # packaged app: sys.executable is the app, not Python
+            cmd = [sys.executable, "--dodsm-dialog", *args]
+        else:
+            cmd = [sys.executable, "-I", "-c", _SCRIPT, *args]
         out = subprocess.run(  # argument list, no shell
-            [sys.executable, "-I", "-c", _SCRIPT, mode, _nearest_existing(initial), title, pattern],
+            cmd,
             capture_output=True, text=True, timeout=timeout, check=False,
         )  # fmt: skip
     except (OSError, subprocess.TimeoutExpired):

@@ -150,6 +150,16 @@ dodsm shortcut [--start-menu]          create a Desktop or Start-menu shortcut
 Linux, public (internet) servers and port forwarding, game server tokens, FastDL (automatic custom-map
 download for players), and a one-click installer. Servers run on the same PC as the app.
 
+## Building the installer (for developers)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1
+```
+
+This makes `packaging\dist\dodsm\dodsm.exe` (the app, no Python needed) and, if Inno Setup 6 is
+installed (`winget install JRSoftware.InnoSetup`), a per-user `setup.exe` in `packaging\dist-installer`.
+Uninstalling removes only the program, never your servers, profiles or backups.
+
 ## Development
 
 ```powershell

@@ -35,12 +35,13 @@ def create_shortcut(kind: str = "Desktop", folder: Path | None = None, run=subpr
     """kind: 'Desktop' or 'Programs' (the Start menu). folder overrides it (used by tests)."""
     if kind not in ("Desktop", "Programs"):
         raise ShortcutError("kind must be Desktop or Programs")
+    frozen = bool(getattr(sys, "frozen", False))  # the packaged app is its own launcher
     env = {
         **os.environ,
         "DODSM_KIND": kind,
         "DODSM_DIR": str(folder) if folder else "",
-        "DODSM_TARGET": str(windowless_python()),
-        "DODSM_ARGS": "-m dodsm app",
+        "DODSM_TARGET": str(Path(sys.executable)) if frozen else str(windowless_python()),
+        "DODSM_ARGS": "" if frozen else "-m dodsm app",
         "DODSM_CWD": str(Path.home()),
         "DODSM_ICON": str(WEB_DIR / "static" / "dodsm.ico"),
     }
