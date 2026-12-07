@@ -461,6 +461,22 @@ def firewall_remove(name: str) -> None:
     typer.echo("Firewall rule removed.")
 
 
+@app.command()
+def shortcut(
+    start_menu: Annotated[
+        bool, typer.Option("--start-menu", help="Put it in the Start menu.")
+    ] = False,
+) -> None:
+    """Create a shortcut that opens the app without a console window (default: Desktop)."""
+    from dodsm.services import shortcut as shortcut_svc
+
+    try:
+        path = shortcut_svc.create_shortcut("Programs" if start_menu else "Desktop")
+    except shortcut_svc.ShortcutError as e:
+        raise _fail(e) from e
+    typer.echo(f"Created {path}")
+
+
 @app.command("app")
 def desktop_app(
     port: int = typer.Option(8765, help="Local port for the app's web server."),
