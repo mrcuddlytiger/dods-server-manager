@@ -36,7 +36,7 @@ def _live_note(running: bool) -> str:
 
 @router.get("/profiles/{name}/bots", response_class=HTMLResponse)
 def bots_page(request: Request, name: str, notice: str = "", error: str = "") -> HTMLResponse:
-    p = _load(request, name)
+    p = svc.adopt_installed(_load(request, name), _store(request))
     spec = svc.rcbot_spec(p)
     ctx = {
         "p": p, "tab": "bots", "notice": notice, "error": error, "spec": spec,

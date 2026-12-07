@@ -12,8 +12,9 @@ from importlib.resources import files
 from pathlib import Path
 
 from dodsm.services import rcon
+from dodsm.services.addons import _sync_profile, installed_addons
 from dodsm.services.config import game_dir, patch_rcbot_config
-from dodsm.services.profiles import Profile, ProfileError, ProfileStore
+from dodsm.services.profiles import AddonSpec, Profile, ProfileError, ProfileStore
 
 
 class BotError(Exception):
@@ -54,6 +55,20 @@ CLASSES = (
 
 def rcbot_spec(profile: Profile):
     return next((a for a in profile.addons if a.name == "rcbot2"), None)
+
+
+def adopt_installed(profile: Profile, store: ProfileStore) -> Profile:
+    """If the bots are on disk but this profile does not know (for example another profile
+    shares the folder), add them to the profile using the count already in RCBot2's config."""
+    if rcbot_spec(profile) is not None or "rcbot2" not in installed_addons(profile):
+        return profile
+    ini = game_dir(profile) / "addons" / "rcbot2" / "config" / "config.ini"
+    text = ini.read_text(encoding="utf-8", errors="replace") if ini.exists() else ""
+    count = re.search(r"^rcbotd config max_bots\s+(-?\d+)", text, re.MULTILINE)
+    hard = re.search(r"^rcbot_supermode\s+1", text, re.MULTILINE)
+    bots = min(max(int(count.group(1)), 0), 32) if count else 0
+    spec = AddonSpec(name="rcbot2", bots=bots, supermode=bool(hard))
+    return _sync_profile(store, profile, {"rcbot2": spec})
 
 
 def _need_rcbot(profile: Profile) -> None:

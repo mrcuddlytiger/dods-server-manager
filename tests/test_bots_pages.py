@@ -77,3 +77,22 @@ def test_live_list_when_stopped_and_kick_is_safe(tmp_path):
     r = post(c, app, "/profiles/a/bots/kick", userid="abc")
     assert "Pick a bot" in r.text
     assert c.get("/profiles/nope/bots").status_code == 404
+
+
+def test_bots_on_disk_but_missing_from_the_profile_are_adopted(tmp_path):
+    """Two profiles can share a folder; the one without the add-on entry must still see the bots."""
+    c, app = setup(tmp_path, with_bots=False)
+    (tmp_path / "srv/dod/addons/rcbot2/config/config.ini").write_text(
+        "rcbotd config max_bots 5\nrcbot_supermode 1\n"
+    )
+    (tmp_path / "srv/dod/addons/metamod").mkdir(parents=True)
+    from dodsm.services import addons as A
+
+    A._write_manifest(
+        app.state.profiles.load("a"),
+        {"metamod": {"version": "1", "files": []}, "rcbot2": {"version": "2", "files": []}},
+    )
+    page = c.get("/profiles/a/bots").text
+    assert "not installed" not in page and "How many bots" in page
+    spec = next(a for a in app.state.profiles.load("a").addons if a.name == "rcbot2")
+    assert (spec.bots, spec.supermode) == (5, True)
