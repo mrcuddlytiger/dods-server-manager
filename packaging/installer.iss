@@ -11,7 +11,7 @@ AppVersion={#AppVersion}
 AppPublisher=MrCuddlyTiger
 AppPublisherURL=https://github.com/mrcuddlytiger/dods-server-manager
 DefaultDirName={autopf}\DoD-S Server Manager
-DefaultGroupName=DoD:S Server Manager
+DefaultGroupName=DoD-S Server Manager
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=dist-installer
@@ -32,8 +32,8 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 Source: "dist\dodsm\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\DoD:S Server Manager"; Filename: "{app}\dodsm.exe"
-Name: "{autodesktop}\DoD:S Server Manager"; Filename: "{app}\dodsm.exe"; Tasks: desktopicon
+Name: "{autoprograms}\DoD-S Server Manager"; Filename: "{app}\dodsm.exe"
+Name: "{autodesktop}\DoD-S Server Manager"; Filename: "{app}\dodsm.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\dodsm.exe"; Description: "Open DoD:S Server Manager"; Flags: nowait postinstall skipifsilent
