@@ -96,10 +96,23 @@ def _page(request: Request, step: int, v: dict[str, str], error: str | None = No
     return _render(request, "wizard.html", ctx, 422 if error else 200)
 
 
+def _suggested_folder(request: Request, name: str) -> Path:
+    """Next to the servers you already have, otherwise the default location."""
+    store = _store(request)
+    for existing in reversed(store.list()):
+        try:
+            parent = store.load(existing).install_dir.parent
+        except ProfileError:
+            continue
+        if parent.is_dir() and parent != parent.parent:
+            return parent / name
+    return setup.default_install_dir(name)
+
+
 @router.get("/wizard", response_class=HTMLResponse)
 def wizard_start(request: Request) -> HTMLResponse:
     v = dict(DEFAULTS)
-    v["install_dir"] = str(setup.default_install_dir(v["name"]))
+    v["install_dir"] = str(_suggested_folder(request, v["name"]))
     return _page(request, 1, v)
 
 
@@ -189,7 +202,7 @@ async def _card(request: Request, name: str, errors: dict[str, str] | None = Non
         have = installed_build(_store(request).load(name).install_dir)
     except ProfileError:
         have = None
-    card["update"] = bool(latest and have and latest != have)
+    card["needs_update"] = bool(latest and have and latest != have)
     return card
 
 
@@ -199,19 +212,21 @@ async def _card_state(request: Request, name: str) -> dict:
     except ProfileError:
         return {"name": name, "light": "grey", "line": "Profile is damaged"}
     run = request.app.state.manager.status(name)
+    base = {"name": name, "address": setup.join_address(p), "max_players": p.max_players}
     if not run.running:
         job = request.app.state.jobs.get(name)
         if job and job.state == "running":
-            return {"name": name, "light": "amber", "line": "Installing..."}
-        return {"name": name, "light": "grey", "line": run.note or "Stopped"}
+            return {**base, "light": "amber", "line": "Installing...", "label": "installing"}
+        return {**base, "light": "grey", "line": run.note or "Stopped", "label": "stopped"}
     info = await run_in_threadpool(query_server, p)
     if info is None:
-        return {"name": name, "light": "amber", "line": "Starting up..."}
+        return {**base, "light": "amber", "line": "Starting up...", "label": "starting"}
     return {
-        "name": name,
-        "light": "green",
+        **base, "light": "green", "label": "running",
         "line": f"{info.map} - {info.players}/{info.max_players} players",
-    }
+        "map": info.map, "humans": max(0, info.players - info.bots), "bots": info.bots,
+        "max_players": info.max_players,
+    }  # fmt: skip
 
 
 async def _cards_page(request: Request, errors: dict[str, str] | None = None) -> HTMLResponse:

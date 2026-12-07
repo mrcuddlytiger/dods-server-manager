@@ -42,9 +42,9 @@ async def status_fragment(request: Request, name: str) -> HTMLResponse:
 
 
 @router.get("/profiles/{name}/console", response_class=HTMLResponse)
-def console_page(request: Request, name: str) -> HTMLResponse:
+def console_page(request: Request, name: str, cmd: str = "") -> HTMLResponse:
     p = _load(request, name)
-    return _render(request, "console.html", {"p": p})
+    return _render(request, "console.html", {"p": p, "prefill": cmd[:200]})
 
 
 @router.post("/profiles/{name}/rcon", response_class=HTMLResponse)

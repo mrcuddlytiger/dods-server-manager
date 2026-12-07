@@ -1,10 +1,22 @@
 {% extends "base.html" %}
 {% block content %}
-<h2>Servers</h2>
-{% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+<section class="hero">
+  <div>
+    <h2>DoD:S Server Manager</h2>
+    <p>Install, run and look after <strong>Day of Defeat: Source</strong> servers on this PC, from one window.
+      Keep a server to your home network, add computer-controlled bots, and change settings without editing any files.</p>
+    <ol>
+      <li><strong>New server</strong> - the wizard downloads and installs everything.</li>
+      <li><strong>Start</strong> it, then give friends on your network the address shown on its card.</li>
+      <li>Fine-tune it with <strong>Settings</strong>, <strong>Bots</strong> and <strong>Console</strong>. Closing this window keeps servers running in the tray.</li>
+    </ol>
+  </div>
+  <div><a class="btn big" href="/wizard">New server</a></div>
+</section>
+
+<h2>Your servers</h2>
+{% if notice %}<p class="notice toast">{{ notice }}</p>{% endif %}
 <div id="cards" hx-get="/cards" hx-trigger="load, every 5s" hx-swap="innerHTML"></div>
-<p>
-  <a class="btn" href="/wizard">New server (setup wizard)</a>
-  <a class="btn secondary" href="/profiles/new">New profile (manual)</a>
-</p>
+<p class="sub" style="margin-top:1.2rem">Already have a server folder? <a href="/profiles/new">Add an existing server</a>.
+  Not sure what a command does? See the <a href="/commands">command cheat sheet</a>.</p>
 {% endblock %}

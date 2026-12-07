@@ -7,7 +7,6 @@
   {% endfor %}
 {% endmacro %}
 {% block content %}
-<p><a href="/">&larr; Servers</a></p>
 <h2>Set up a server</h2>
 <ol class="steps">
   {% for s in steps %}<li class="{% if loop.index == step %}current{% elif loop.index < step %}past{% endif %}">{{ s }}</li>{% endfor %}
@@ -20,19 +19,21 @@
 
   {% if step == 1 %}
     <h3>Welcome</h3>
-    <p>This sets up a Day of Defeat: Source dedicated server on this PC. The app will download:</p>
-    <ul>
-      <li><strong>SteamCMD</strong> (a few MB), Valve's own download tool.</li>
-      <li>The <strong>DoD:S dedicated server</strong>: about 2 GB. At least {{ "%.0f"|format(prereq.needs_gb) }} GB of free disk space is needed.</li>
-      {% if not prereq.srcds64_cached %}<li>The <strong>64-bit launcher</strong>, see the note below.</li>{% endif %}
-    </ul>
+    <p>This sets up a <strong>Day of Defeat: Source</strong> server on this PC in a few steps: name it, pick a folder, choose a map and bots, then install.</p>
     <table class="checks">
-      <tr><td>Free disk space</td><td class="{{ 'ok' if prereq.free_gb >= prereq.needs_gb else 'bad' }}">{{ "%.1f"|format(prereq.free_gb) }} GB</td></tr>
-      <tr><td>Steam reachable</td><td class="{{ 'ok' if prereq.steam_reachable else 'bad' }}">{{ 'yes' if prereq.steam_reachable else 'no' }}</td></tr>
-      <tr><td>64-bit launcher already on this PC</td><td>{{ 'yes, no big download' if prereq.srcds64_cached else 'no' }}</td></tr>
+      <tr><td>Free disk space</td><td class="{{ 'ok' if prereq.free_gb >= prereq.needs_gb else 'bad' }}">{{ '\u2713' if prereq.free_gb >= prereq.needs_gb else '\u2717' }} {{ "%.1f"|format(prereq.free_gb) }} GB free ({{ "%.0f"|format(prereq.needs_gb) }} GB needed)</td></tr>
+      <tr><td>Steam reachable</td><td class="{{ 'ok' if prereq.steam_reachable else 'bad' }}">{{ '\u2713 yes' if prereq.steam_reachable else '\u2717 no - check your connection, firewall and antivirus' }}</td></tr>
+      <tr><td>64-bit launcher on this PC</td><td class="{{ 'ok' if prereq.srcds64_cached else '' }}">{{ '\u2713 yes, no big download' if prereq.srcds64_cached else 'not yet - a large download is needed (see below)' }}</td></tr>
     </table>
+    <details class="fold" {% if not prereq.srcds64_cached %}open{% endif %}><summary>What will be downloaded</summary><div>
+      <ul>
+        <li><strong>SteamCMD</strong> (a few MB), Valve's own download tool.</li>
+        <li>The <strong>DoD:S dedicated server</strong>: about 2 GB.</li>
+        {% if not prereq.srcds64_cached %}<li>The <strong>64-bit launcher</strong>, see the note below.</li>{% endif %}
+      </ul>
+      {% if not prereq.srcds64_cached %}<p class="notice">{{ download_warning }}</p>{% endif %}
+    </div></details>
     {% if not prereq.srcds64_cached %}
-      <p class="notice">{{ download_warning }}</p>
       <label class="check"><input type="checkbox" name="consent" {% if v.consent == "on" %}checked{% endif %}> I understand and accept this download</label>
     {% else %}<input type="hidden" name="consent" value="{{ v.consent }}">{% endif %}
     {{ carry(["consent"]) }}
@@ -48,7 +49,7 @@
   {% elif step == 3 %}
     <h3>Basics</h3>
     <label>Server name players see <input name="hostname" value="{{ v.hostname }}"></label>
-    <label>Max players (1-32) <input name="max_players" value="{{ v.max_players }}"></label>
+    <label>Max players (1 to 32) <input name="max_players" type="number" min="1" max="32" value="{{ v.max_players }}"></label>
     <label>Starting map
       <select name="start_map">{% for m in maps %}<option {% if m == v.start_map %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
     <p class="sub">A remote-control (RCON) password is generated for you and kept in the Windows keychain.</p>
@@ -57,13 +58,14 @@
   {% elif step == 4 %}
     <h3>Network</h3>
     <label class="check"><input type="checkbox" name="lan_only" {% if v.lan_only == "on" %}checked{% endif %}> LAN only (only players on your home network can see and join)</label>
-    <p class="sub">Recommended. A Windows Firewall rule will be offered in a later version of this app; so far no prompt has appeared and joining from another PC worked.</p>
+    <p class="sub">Recommended. Turn it off only if you want people outside your home network to find the server, which also needs port forwarding on your router.
+      After setup you can add an optional Windows Firewall rule for your home network on the server's Settings page; joining from another PC worked without it in testing.</p>
     {{ carry(["lan_only"]) }}
 
   {% elif step == 5 %}
     <h3>Bots</h3>
     <label class="check"><input type="checkbox" name="bots_on" {% if v.bots_on == "on" %}checked{% endif %}> Add computer-controlled bots (RCBot2) so the server is never empty</label>
-    <label>Number of bots <input name="bots" value="{{ v.bots }}"></label>
+    <label>Number of bots <input name="bots" type="number" min="1" max="{{ [32, v.max_players|int]|min }}" value="{{ v.bots }}"></label>
     <label class="check"><input type="checkbox" name="hard" {% if v.hard == "on" %}checked{% endif %}> Hard mode (much better aim and reactions)</label>
     <p class="sub">Installs Metamod:Source and RCBot2 (about 40 MB). Bots count toward max players and appear when the first player joins.</p>
     {{ carry(["bots_on", "bots", "hard"]) }}
@@ -79,7 +81,7 @@
       <tr><td>LAN only</td><td>{{ 'yes' if v.lan_only == 'on' else 'no' }}</td></tr>
       <tr><td>Bots</td><td>{% if v.bots_on == 'on' %}{{ v.bots }}{% if v.hard == 'on' %} (hard mode){% endif %}{% else %}none{% endif %}</td></tr>
     </table>
-    <p class="sub">Installing can take a while. You can leave this page open and watch the progress.</p>
+    <p class="notice">Installing downloads about 2 GB{% if v.bots_on == 'on' %} plus 40 MB for bots{% endif %} and usually takes a few minutes. You can leave this page open and watch the progress.</p>
     {{ carry([]) }}
   {% endif %}
 

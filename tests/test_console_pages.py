@@ -56,3 +56,21 @@ def test_console_page_has_log_filters(tmp_path):
     page = c.get("/profiles/a/console").text
     for control in ('id="filter"', 'id="problems"', 'id="pause"', 'id="clear"'):
         assert control in page
+
+
+def test_console_prefill_and_server_header(tmp_path):
+    c, _ = setup(tmp_path)
+    page = c.get("/profiles/a/console", params={"cmd": 'say "hi" <b>'}).text
+    assert 'value="say &#34;hi&#34; &lt;b&gt;"' in page  # escaped, not injected
+    assert "stopped" in page and "/profiles/a/bots" in page and "Quick:" in page
+
+
+def test_command_cheat_sheet(tmp_path):
+    c, _ = setup(tmp_path)
+    page = c.get("/commands").text
+    for text in ("mp_timelimit", "kickid", "rcbotd config max_bots", "meta list", "Use in console"):
+        assert text in page
+    assert (
+        "Use in console"
+        not in TestClient(create_app(ProfileStore(tmp_path / "e"))).get("/commands").text
+    )

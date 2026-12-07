@@ -1,5 +1,6 @@
 {% if job.state == "running" %}
-  <p><span class="light amber"></span> Working...</p>
+  <p><span class="light amber"></span> <strong>Installing...</strong> This can take several minutes. You can leave this page; the install keeps going.</p>
+  <div class="progress"><i></i></div>
 {% elif job.state == "failed" %}
   <pre class="error">{{ job.error }}</pre>
   <form method="post" action="/wizard/retry/{{ name }}">
@@ -8,13 +9,15 @@
     <button class="btn" type="submit">Try again (picks up where it stopped)</button>
   </form>
 {% else %}
-  <p class="ok"><span class="light green"></span> Done. Your server is ready.</p>
-  <p>Players on your network join at <strong class="mono">{{ address }}</strong>.</p>
+  <div class="success"><span class="light green"></span> <strong>Done. Your server is ready.</strong></div>
+  <p style="margin-top:1rem">Players on your network join at</p>
+  <p><span class="bigaddr mono">{{ address }}</span>
+     <button class="btn secondary small" type="button" onclick="copyText('{{ address }}', this)">Copy</button></p>
   <form method="post" action="/profiles/{{ name }}/start">
     <input type="hidden" name="csrf" value="{{ token }}">
-    <button class="btn" type="submit">Start server</button>
+    <button class="btn big" type="submit">Start server</button>
   </form>
-  <p><a class="btn secondary" href="{{ steam_url }}">Launch DoD:S and join</a>
-     <a class="btn secondary" href="/profiles/{{ name }}">Server page</a></p>
+  <p class="sub">After it is running: <a href="{{ steam_url }}">launch DoD:S and join</a> (needs the game installed on this PC),
+     or open the <a href="/profiles/{{ name }}">server page</a> to change settings and add bots.</p>
 {% endif %}
-{% if tail %}<pre class="mono console">{{ tail|join("\n") }}</pre>{% endif %}
+{% if tail %}<details class="fold" {% if job.state == "failed" %}open{% endif %}><summary>Technical details</summary><div><pre class="mono console">{{ tail|join("\n") }}</pre></div></details>{% endif %}

@@ -22,4 +22,8 @@ async def pick_folder(request: Request) -> HTMLResponse:
     chosen = await run_in_threadpool(dialogs.pick_folder, current, "Choose a folder")
     macros = request.app.state.templates.get_template("_macros.html").module
     value = chosen.replace("\\", "/") if chosen else current
-    return HTMLResponse(str(macros.folder_field(field, value, form.get("label", "Folder"))))
+    form_id = form.get("form_id", "")
+    if not re.fullmatch(r"[a-z]{0,20}", form_id):
+        raise HTTPException(400, "bad form")
+    label = form.get("label", "Folder")
+    return HTMLResponse(str(macros.folder_field(field, value, label, form_id)))

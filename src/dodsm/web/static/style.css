@@ -153,3 +153,13 @@ iframe.preview { width: 100%; height: 22rem; background: #fff; border: 1px solid
 details.fold { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); margin-bottom: 1rem; }
 details.fold > summary { cursor: pointer; padding: .7rem 1.1rem; font-weight: 600; }
 details.fold > div { padding: 0 1.2rem 1rem; }
+
+/* small fixes found by looking at the pages */
+label > .badge { justify-self: start; }
+.grid2.end { align-items: end; }
+main { padding-bottom: 5rem; }
+.btn, .chip { white-space: nowrap; }
+.panel > * + * { margin-top: .9rem; }
+.panel > h3 + *, .panel > h4 + * { margin-top: .5rem; }
+.panel > h4 { margin-top: 1.5rem; }
+.cheat table.data td:first-child { width: 24rem; }

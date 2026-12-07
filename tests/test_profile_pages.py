@@ -86,7 +86,8 @@ def test_start_stop_from_page_with_fake_server(tmp_path):
     c.post("/profiles", data=form(app, tmp_path, game_port="27555"))
     try:
         assert c.post("/profiles/lan/start", data={"csrf": app.state.token}).status_code == 303
-        assert "running (pid" in c.get("/profiles/lan").text
+        page = c.get("/profiles/lan").text
+        assert 'badge" title="process' in page and ">running<" in page and ">Stop<" in page
         assert c.post("/profiles/lan/start", data={"csrf": "bad"}).status_code == 403
         r = c.post("/profiles/lan/start", data={"csrf": app.state.token})
         assert (

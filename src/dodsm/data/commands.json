@@ -1,0 +1,316 @@
+[
+ {
+  "title": "Everyday",
+  "intro": "The commands you will use most. Type them in the Console tab.",
+  "items": [
+   {
+    "cmd": "status",
+    "does": "Shows the map, how many players and bots, and everyone connected with their user ID."
+   },
+   {
+    "cmd": "say <message>",
+    "does": "Sends a chat message to everyone on the server."
+   },
+   {
+    "cmd": "map <mapname>",
+    "does": "Switches to that map right now. Example: map dod_avalanche"
+   },
+   {
+    "cmd": "changelevel <mapname>",
+    "does": "Same idea as map; changes the map and keeps the server settings."
+   },
+   {
+    "cmd": "nextlevel <mapname>",
+    "does": "Chooses the map that comes after this one ends."
+   },
+   {
+    "cmd": "maps *",
+    "does": "Lists every map installed on the server."
+   },
+   {
+    "cmd": "stats",
+    "does": "Shows server performance: CPU use, frame rate and player count."
+   },
+   {
+    "cmd": "users",
+    "does": "Lists connected players with their user IDs."
+   }
+  ]
+ },
+ {
+  "title": "Players",
+  "intro": "Kicking and banning. Find a player's user ID with status.",
+  "items": [
+   {
+    "cmd": "kick <name>",
+    "does": "Removes a player by name."
+   },
+   {
+    "cmd": "kickid <userid> [reason]",
+    "does": "Removes a player by user ID, which also works for bots."
+   },
+   {
+    "cmd": "banid <minutes> <userid or steamid> [kick]",
+    "does": "Bans a player. Minutes 0 means permanent. Add kick to remove them now.",
+    "warn": "Run writeid afterwards or the ban is lost on restart."
+   },
+   {
+    "cmd": "removeid <steamid>",
+    "does": "Lifts a ban."
+   },
+   {
+    "cmd": "listid",
+    "does": "Lists banned players."
+   },
+   {
+    "cmd": "writeid",
+    "does": "Saves the ban list to disk so it survives a restart."
+   },
+   {
+    "cmd": "banip <minutes> <ip>",
+    "does": "Bans an IP address."
+   },
+   {
+    "cmd": "removeip <ip>",
+    "does": "Lifts an IP ban."
+   },
+   {
+    "cmd": "listip",
+    "does": "Lists banned IP addresses."
+   },
+   {
+    "cmd": "writeip",
+    "does": "Saves the IP ban list to disk."
+   }
+  ]
+ },
+ {
+  "title": "Rules and rounds",
+  "intro": "Game rules. Changes last until the server restarts unless you also add them under Extra server.cfg lines on the Settings page.",
+  "items": [
+   {
+    "cmd": "mp_timelimit <minutes>",
+    "does": "How long each map lasts. 0 means no time limit."
+   },
+   {
+    "cmd": "mp_winlimit <rounds>",
+    "does": "Rounds one team must win before the map changes. 0 means no limit."
+   },
+   {
+    "cmd": "mp_friendlyfire <0/1>",
+    "does": "1 lets players hurt their own team."
+   },
+   {
+    "cmd": "mp_limitteams <number>",
+    "does": "How many more players one team may have than the other."
+   },
+   {
+    "cmd": "mp_allowspectators <0/1>",
+    "does": "Whether players can spectate."
+   },
+   {
+    "cmd": "mp_autokick <0/1>",
+    "does": "1 kicks idle and team-killing players."
+   },
+   {
+    "cmd": "mp_clan_restartround <seconds>",
+    "does": "Restarts the round after that many seconds."
+   },
+   {
+    "cmd": "mp_clan_readyrestart <0/1>",
+    "does": "1 restarts the game once someone on each team says the ready word."
+   },
+   {
+    "cmd": "dod_bonusround <0/1>",
+    "does": "1 lets round winners keep attacking during the pause."
+   },
+   {
+    "cmd": "dod_freezecam <0/1>",
+    "does": "1 shows a player a still picture of who killed them."
+   },
+   {
+    "cmd": "mp_fadetoblack <0/1>",
+    "does": "1 fades a player's screen to black when they die."
+   },
+   {
+    "cmd": "mp_chattime <seconds>",
+    "does": "How long players can chat after the map ends (1 to 120)."
+   },
+   {
+    "cmd": "sv_alltalk <0/1>",
+    "does": "1 lets everyone hear everyone, even the other team."
+   },
+   {
+    "cmd": "mp_logdetail <0-3>",
+    "does": "Logs damage: 0 off, 1 enemy, 2 teammate, 3 both."
+   }
+  ]
+ },
+ {
+  "title": "Server settings",
+  "intro": "How the server presents itself and who can join.",
+  "items": [
+   {
+    "cmd": "hostname \"<name>\"",
+    "does": "The name players see in the server list."
+   },
+   {
+    "cmd": "sv_password \"<password>\"",
+    "does": "Sets a join password. Use an empty \"\" to remove it."
+   },
+   {
+    "cmd": "sv_lan <0/1>",
+    "does": "1 keeps the server on your home network only, with no internet listing."
+   },
+   {
+    "cmd": "sv_region <number>",
+    "does": "Where in the world the server says it is. 255 is the whole world."
+   },
+   {
+    "cmd": "sv_tags <tag,tag>",
+    "does": "Extra labels shown in the server browser."
+   },
+   {
+    "cmd": "sv_voiceenable <0/1>",
+    "does": "Turns player voice chat on or off."
+   },
+   {
+    "cmd": "sv_pausable <0/1>",
+    "does": "Whether players may pause the game."
+   },
+   {
+    "cmd": "sv_allowdownload <0/1>",
+    "does": "Whether players may download missing files from the server."
+   },
+   {
+    "cmd": "sv_downloadurl \"<url>\"",
+    "does": "A web address players download custom maps from (FastDL)."
+   },
+   {
+    "cmd": "sv_visiblemaxplayers <number>",
+    "does": "Overrides the player limit shown to people browsing. -1 means show the real one."
+   },
+   {
+    "cmd": "exec <file>",
+    "does": "Runs a config file from the cfg folder. Example: exec server.cfg"
+   }
+  ]
+ },
+ {
+  "title": "Network and performance",
+  "intro": "Usually fine as they are. Change only for a reason.",
+  "items": [
+   {
+    "cmd": "sv_minrate <bytes>",
+    "does": "The least data per second the server will send a player."
+   },
+   {
+    "cmd": "sv_maxrate <bytes>",
+    "does": "The most data per second the server will send a player. 0 means no limit."
+   },
+   {
+    "cmd": "sv_minupdaterate <number>",
+    "does": "The slowest update speed a player may choose."
+   },
+   {
+    "cmd": "sv_maxupdaterate <number>",
+    "does": "The fastest update speed a player may choose."
+   },
+   {
+    "cmd": "sv_timeout <seconds>",
+    "does": "How long a silent player is kept before being dropped."
+   }
+  ]
+ },
+ {
+  "title": "Bots (RCBot2)",
+  "intro": "Easier on the Bots tab, but these work in the console too. Needs the bots add-on.",
+  "items": [
+   {
+    "cmd": "rcbotd",
+    "does": "Lists every RCBot2 command."
+   },
+   {
+    "cmd": "rcbotd config max_bots <number>",
+    "does": "Sets how many bots the server keeps. Bots join or leave to match."
+   },
+   {
+    "cmd": "rcbotd config min_bots <number>",
+    "does": "Keep this at -1 for a fixed count. The max must be higher than the min."
+   },
+   {
+    "cmd": "rcbotd kickbot",
+    "does": "Kicks one random bot."
+   },
+   {
+    "cmd": "rcbot_supermode <0/1>",
+    "does": "1 gives every bot much better aim and reactions."
+   },
+   {
+    "cmd": "rcbot_melee_only <0/1>",
+    "does": "1 makes bots use only knives and spades."
+   },
+   {
+    "cmd": "rcbot_force_class <0-6>",
+    "does": "Makes every bot play one class. 0 lets them choose."
+   },
+   {
+    "cmd": "rcbot_stop <0/1>",
+    "does": "1 freezes the bots in place."
+   }
+  ]
+ },
+ {
+  "title": "Add-ons",
+  "intro": "Metamod comes with the bots. SourceMod only if you installed it.",
+  "items": [
+   {
+    "cmd": "meta list",
+    "does": "Shows which add-ons Metamod has loaded."
+   },
+   {
+    "cmd": "meta version",
+    "does": "Shows the Metamod version."
+   },
+   {
+    "cmd": "sm version",
+    "does": "Shows the SourceMod version. Only works if SourceMod is installed."
+   },
+   {
+    "cmd": "sm plugins list",
+    "does": "Lists SourceMod plugins. Only works if SourceMod is installed."
+   }
+  ]
+ },
+ {
+  "title": "Console tricks",
+  "intro": "Handy for finding things out.",
+  "items": [
+   {
+    "cmd": "<name>",
+    "does": "Typing a setting's name alone shows its current value and what it does. Example: mp_timelimit"
+   },
+   {
+    "cmd": "help <name>",
+    "does": "Shows what a command or setting does."
+   },
+   {
+    "cmd": "find <text>",
+    "does": "Searches every command and setting for that text."
+   },
+   {
+    "cmd": "cvarlist <start>",
+    "does": "Lists settings whose names start with that text. Example: cvarlist mp_"
+   },
+   {
+    "cmd": "echo <text>",
+    "does": "Prints a line in the console."
+   },
+   {
+    "cmd": "quit",
+    "does": "Shuts the server down.",
+    "warn": "The app will notice and show it as stopped. Use the Stop button instead."
+   }
+  ]
+ }
+]

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Command cheat sheet - DoD:S Server Manager{% endblock %}
+{% block content %}
+<h2>Command cheat sheet</h2>
+<p class="sub">Commands you can type into a server's console. Every command here was checked against a real DoD:S server.
+  Placeholders in &lt;angle brackets&gt; are for you to fill in. Changes made in the console last until the server restarts;
+  to keep one, add it under <em>Extra server.cfg lines</em> on the server's Settings page.</p>
+<div class="row" style="margin:.8rem 0">
+  <input id="find" placeholder="Search commands..." autocomplete="off" style="max-width:22rem">
+  {% if servers %}
+  <label class="row" style="flex-wrap:nowrap">Use in console of
+    <select id="server" style="width:auto">{% for s in servers %}<option {% if s == chosen %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+  {% endif %}
+</div>
+<div class="cheat">
+{% for g in groups %}
+<section class="group">
+  <h3>{{ g.title }}</h3>
+  <p class="sub">{{ g.intro }}</p>
+  <table class="data">
+    {% for c in g["items"] %}
+    <tr class="cmdrow">
+      <td style="width:22rem"><code>{{ c.cmd }}</code></td>
+      <td>{{ c.does }}{% if c.warn %}<div class="notice small" style="margin-top:.3rem">{{ c.warn }}</div>{% endif %}</td>
+      <td class="row" style="flex-wrap:nowrap;justify-content:flex-end">
+        <button class="btn secondary small" type="button" onclick="copyText({{ c.cmd|tojson|forceescape }}, this)">Copy</button>
+        {% if servers %}<a class="btn secondary small use" href="#" data-cmd="{{ c.cmd }}">Use in console</a>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+{% endfor %}
+</div>
+<script>
+  const find = document.getElementById("find");
+  find.addEventListener("input", () => {
+    const q = find.value.trim().toLowerCase();
+    document.querySelectorAll(".cheat .cmdrow").forEach(r => r.style.display = !q || r.textContent.toLowerCase().includes(q) ? "" : "none");
+    document.querySelectorAll(".cheat .group").forEach(g => g.style.display = [...g.querySelectorAll(".cmdrow")].some(r => r.style.display !== "none") ? "" : "none");
+  });
+  const server = document.getElementById("server");
+  document.querySelectorAll("a.use").forEach(a => a.addEventListener("click", (e) => {
+    e.preventDefault();
+    location.href = "/profiles/" + encodeURIComponent(server.value) + "/console?cmd=" + encodeURIComponent(a.dataset.cmd);
+  }));
+</script>
+{% endblock %}

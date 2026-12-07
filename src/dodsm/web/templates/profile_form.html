@@ -1,189 +1,277 @@
 {% extends "base.html" %}
 {% from "_macros.html" import folder_field %}
+{% from "_server_head.html" import server_head %}
 {% block title %}{{ p.name }} - DoD:S Server Manager{% endblock %}
 {% block content %}
-<p><a href="/">&larr; Servers</a></p>
-<h2>{% if is_new %}New server profile{% else %}{{ p.name }}{% endif %}</h2>
-{% if error %}<pre class="error">{{ error }}</pre>{% endif %}
-{% if saved %}<p class="ok">Saved.</p>{% endif %}
-{% if applied %}<p class="ok">Wrote {{ applied|join(", ") }}.</p>{% endif %}
+{% if is_new %}
+<h2>New server profile</h2>
+<p class="sub">Use this to add a server by hand. Most people want the <a href="/wizard">setup wizard</a>, which also downloads and installs the server.</p>
+{% else %}
+{{ server_head(p, head, "settings", token) }}
+<p class="sub" hx-get="/profiles/{{ p.name }}/status" hx-trigger="load, every 5s"></p>
+{% endif %}
 
-<form method="post" action="{% if is_new %}/profiles{% else %}/profiles/{{ p.name }}{% endif %}">
+{% if error %}<pre class="error">{{ error }}</pre>{% endif %}
+{% if run_error %}<pre class="error">{{ run_error }}</pre>{% endif %}
+{% if not is_new and run.note %}<p class="error">{{ run.note }}</p>{% endif %}
+{% if saved %}<p class="success toast">Saved.{% if not is_new and run.running %} The server is running, so restart it for the changes to take effect.{% endif %}</p>{% endif %}
+{% if applied %}<p class="success toast">Wrote {{ applied|join(", ") }}.</p>{% endif %}
+
+{# The main form is empty on purpose: its fields sit in the tabs below and join it with form="main". #}
+<form id="main" method="post" action="{% if is_new %}/profiles{% else %}/profiles/{{ p.name }}{% endif %}">
   <input type="hidden" name="csrf" value="{{ token }}">
-  {% if is_new %}<label>Name <input name="name" value="{{ p.name }}"></label>{% endif %}
-  <label>Server name (hostname) <input name="hostname" value="{{ p.hostname }}"></label>
-  {{ folder_field("install_dir", p.install_dir, "Install folder") }}
-  <label>Game port <input name="game_port" value="{{ p.game_port }}"></label>
-  <label>Bind to (network adapter)
-    <select name="bind_ip">
-      <option value="" {% if not p.bind_ip %}selected{% endif %}>Automatic</option>
-      {% for name, ip in interfaces %}<option value="{{ ip }}" {% if p.bind_ip == ip %}selected{% endif %}>{{ name }} - {{ ip }}</option>{% endfor %}
-      {% if p.bind_ip and p.bind_ip not in interfaces|map(attribute=1)|list %}<option value="{{ p.bind_ip }}" selected>{{ p.bind_ip }} (not found on this PC)</option>{% endif %}
-    </select></label>
-  <label>Max players <input name="max_players" value="{{ p.max_players }}"></label>
-  <label class="check"><input type="checkbox" name="lan_only" {% if p.lan_only %}checked{% endif %}> LAN only (only players on your network can see and join)</label>
-  <label>Start map <input name="start_map" value="{{ p.start_map }}"></label>
-  <label>Map cycle (one map per line)
-    <textarea name="mapcycle" rows="5">{{ p.mapcycle|join("\n") }}</textarea></label>
-  <label>Message of the day <textarea name="motd" rows="3">{{ p.motd }}</textarea></label>
-  <label class="check"><input type="checkbox" name="auto_on_crash" {% if p.restart.auto_on_crash %}checked{% endif %}> Restart the server automatically if it crashes</label>
-  <label>Restart every day at (24-hour time, for example 05:00; leave empty for never)
-    <input name="daily_at" value="{{ p.restart.daily_at or '' }}" placeholder="05:00"></label>
-  <label>Extra server.cfg lines <textarea name="extra_cfg" rows="5">{{ p.extra_cfg }}</textarea></label>
-  <label>Extra launch arguments (one per line)
-    <textarea name="extra_args" rows="2">{{ p.extra_args|join("\n") }}</textarea></label>
-  {% if not is_new %}
-  <label>RCON password {% if has_password %}(set; type to replace){% else %}(not set){% endif %}
-    <input type="password" name="rcon_password" autocomplete="new-password"></label>
-  {% endif %}
-  <button class="btn" type="submit">{% if is_new %}Create{% else %}Save{% endif %}</button>
 </form>
+
+<div class="tabs" role="tablist">
+  <button type="button" data-tab="general">General</button>
+  <button type="button" data-tab="network">Network</button>
+  <button type="button" data-tab="maps">Maps</button>
+  <button type="button" data-tab="motd">Message of the day</button>
+  {% if not is_new %}
+  <button type="button" data-tab="addons">Add-ons</button>
+  <button type="button" data-tab="maintenance">Backups and updates</button>
+  {% endif %}
+  <button type="button" data-tab="advanced">Advanced</button>
+</div>
+
+{# ---------------- General ---------------- #}
+<section class="tabpanel panel" id="general" data-save>
+  <h3>General</h3>
+  <div class="grid2">
+    {% if is_new %}<label>Name (letters, digits, - and _) <input form="main" name="name" value="{{ p.name }}"></label>{% endif %}
+    <label>Server name players see <input form="main" name="hostname" value="{{ p.hostname }}"></label>
+    <label>Max players (1 to 32) <input form="main" type="number" min="1" max="32" name="max_players" value="{{ p.max_players }}"></label>
+  </div>
+  {{ folder_field("install_dir", p.install_dir, "Install folder", "main") }}
+  <div class="grid2 end">
+    <label class="check"><input form="main" type="checkbox" name="auto_on_crash" {% if p.restart.auto_on_crash %}checked{% endif %}> Restart automatically if the server crashes</label>
+    <label>Restart every day at (24-hour, like 05:00; empty for never)
+      <input form="main" name="daily_at" value="{{ p.restart.daily_at or '' }}" placeholder="05:00"></label>
+  </div>
+  {% if not is_new %}
+  <label style="max-width:22rem">Remote-control (RCON) password {% if has_password %}<span class="badge ok">set</span>{% else %}<span class="badge warn">not set</span>{% endif %}
+    <input form="main" type="password" name="rcon_password" autocomplete="new-password" placeholder="Leave empty to keep it">
+    <span class="hint">Kept in the Windows keychain, never in a file. The app uses it to talk to the server.</span></label>
+  {% if log %}<details class="fold" style="margin-top:1rem"><summary>Recent log</summary><div><pre class="mono">{{ log|join("\n") }}</pre></div></details>{% endif %}
+  {% endif %}
+</section>
+
+{# ---------------- Network ---------------- #}
+<section class="tabpanel panel" id="network" data-save>
+  <h3>Network</h3>
+  {% if net_error %}<pre class="error">{{ net_error }}</pre>{% endif %}
+  {% if net_notice %}<p class="success toast">{{ net_notice }}</p>{% endif %}
+  {% for w in warnings %}<p class="notice">{{ w }}</p>{% endfor %}
+  <label class="check"><input form="main" type="checkbox" name="lan_only" {% if p.lan_only %}checked{% endif %}> <span>LAN only <span class="hint">- only players on your home network can see and join</span></span></label>
+  <div class="grid2">
+    <label>Game port <input form="main" type="number" name="game_port" value="{{ p.game_port }}"></label>
+    <label>Network adapter
+      <select form="main" name="bind_ip">
+        <option value="" {% if not p.bind_ip %}selected{% endif %}>Automatic</option>
+        {% for name, ip in interfaces %}<option value="{{ ip }}" {% if p.bind_ip == ip %}selected{% endif %}>{{ name }} - {{ ip }}</option>{% endfor %}
+        {% if p.bind_ip and p.bind_ip not in interfaces|map(attribute=1)|list %}<option value="{{ p.bind_ip }}" selected>{{ p.bind_ip }} (not found on this PC)</option>{% endif %}
+      </select></label>
+  </div>
+  {% if not is_new %}
+  <h4 id="network-fw">Windows Firewall</h4>
+  <p>Rule for port {{ p.game_port }} (UDP and TCP, local network only):
+    <strong>{% if fw_rule is none %}could not be checked{% elif fw_rule %}in place{% else %}not added{% endif %}</strong></p>
+  <p class="sub">Optional. Joining from another PC already worked without it during testing; the rule makes that explicit and keeps it limited to your home network. Windows asks for administrator permission when you press the button.</p>
+  <form class="inline" method="post" action="/profiles/{{ p.name }}/firewall/{% if fw_rule %}remove{% else %}add{% endif %}">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <button class="btn secondary" type="submit">{% if fw_rule %}Remove firewall rule{% else %}Allow my home network through the firewall{% endif %}</button>
+  </form>
+  {% endif %}
+</section>
+
+{# ---------------- Maps ---------------- #}
+{% set installed = maps|map(attribute="name")|list %}
+{% set choices = installed or stock_maps %}
+<section class="tabpanel panel" id="maps" data-save>
+  <h3>Maps</h3>
+  {% if maint_error %}<pre class="error">{{ maint_error }}</pre>{% endif %}
+  {% if maint_notice %}<p class="success toast">{{ maint_notice }}</p>{% endif %}
+  {% for m in map_problems %}<p class="notice">{{ m }}</p>{% endfor %}
+  <label style="max-width:22rem">Starting map
+    <select form="main" name="start_map">
+      {% for m in choices %}<option {% if m == p.start_map %}selected{% endif %}>{{ m }}</option>{% endfor %}
+      {% if p.start_map not in choices %}<option selected>{{ p.start_map }}</option>{% endif %}
+    </select></label>
+  <h4>Map rotation</h4>
+  <p class="sub">The order maps are played in. Add maps from the list, then move them up or down.</p>
+  <div class="listbuilder" id="rotation">
+    <ol id="rotation-list"></ol>
+    <div class="row">
+      <select id="rotation-add" style="width:auto;min-width:14rem"></select>
+      <button type="button" class="btn secondary small" id="rotation-add-btn">Add</button>
+      <button type="button" class="btn secondary small" id="rotation-all">Add all</button>
+      <button type="button" class="btn secondary small" id="rotation-clear">Clear</button>
+    </div>
+    <textarea form="main" name="mapcycle" id="mapcycle" hidden>{{ p.mapcycle|join("\n") }}</textarea>
+  </div>
+  <script type="application/json" id="map-data">{{ {"installed": choices, "cycle": p.mapcycle}|tojson }}</script>
+  {% if not is_new %}
+  <h4>Maps on this server</h4>
+  {% if maps %}
+  <table class="data">
+    {% for m in maps %}<tr><td>{{ m.name }}</td><td class="sub">{{ m.size_mb }} MB{% if m.custom %} - <span class="badge">custom</span>{% endif %}</td>
+      <td style="text-align:right">{% if m.custom %}<form class="inline" method="post" action="/profiles/{{ p.name }}/maps/remove/{{ m.name }}"><input type="hidden" name="csrf" value="{{ token }}"><button class="btn secondary small" type="submit">Remove</button></form>{% endif %}</td></tr>{% endfor %}
+  </table>
+  {% else %}<p class="sub">Install the server to see its maps.</p>{% endif %}
+  <form class="inline" method="post" action="/profiles/{{ p.name }}/maps/add" style="margin-top:.8rem">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <button class="btn secondary" type="submit">Add a custom map (.bsp)...</button>
+  </form>
+  <p class="sub">After adding a map, put it in the rotation above and save. Players without a custom map need it downloaded (not handled by this app yet).</p>
+  {% endif %}
+</section>
+
+{# ---------------- Message of the day ---------------- #}
+<section class="tabpanel panel" id="motd" data-save>
+  <h3>Message of the day</h3>
+  <p class="sub">What players see when they join. You can use plain text or simple web-page formatting.</p>
+  <div class="toolbar" id="motd-tools">
+    <button type="button" data-wrap="b" title="Bold"><b>B</b></button>
+    <button type="button" data-wrap="i" title="Italic"><i>I</i></button>
+    <button type="button" data-wrap="u" title="Underline"><u>U</u></button>
+    <button type="button" data-wrap="h2" title="Heading">Heading</button>
+    <button type="button" data-wrap="p" title="Paragraph">Paragraph</button>
+    <button type="button" data-insert="<br>" title="Line break">Line break</button>
+    <button type="button" data-wrap="center" title="Centre">Centre</button>
+    <button type="button" data-list="1" title="Bulleted list">List</button>
+    <button type="button" data-insert="<hr>" title="Divider line">Divider</button>
+    <label class="check" style="display:inline-flex;gap:.3rem">Colour <input type="color" id="motd-color" value="#ffcc00" style="width:2.4rem;padding:0;height:1.7rem"></label>
+    <button type="button" id="motd-colorbtn">Apply colour</button>
+    <button type="button" id="motd-link">Link...</button>
+    <button type="button" id="motd-img">Image...</button>
+    <button type="button" id="motd-starter">Start from a template</button>
+  </div>
+  <div class="split">
+    <label>Message <textarea form="main" name="motd" id="motd-text" rows="14" class="mono">{{ p.motd }}</textarea></label>
+    <div><div class="sub" style="margin-bottom:.25rem">Preview</div>
+      <iframe class="preview" id="motd-preview" sandbox="" title="Message preview"></iframe></div>
+  </div>
+  <div class="notice small">Images and links need a web address (https://...) that every player's PC can reach. A picture saved on this PC will not show for other players.
+    The preview uses your normal browser engine; the game's built-in browser is older, so stick to simple formatting and check it in the game.
+    Leave this empty to show just the server name.</div>
+</section>
 
 {% if not is_new %}
-<h3>Server</h3>
-{% if run_error %}<pre class="error">{{ run_error }}</pre>{% endif %}
-{% if run.note %}<p class="error">{{ run.note }}</p>{% endif %}
-<p>Status: <strong>{% if run.running %}running (pid {{ run.pid }}){% else %}stopped{% endif %}</strong></p>
-<p hx-get="/profiles/{{ p.name }}/status" hx-trigger="load, every 5s"></p>
-<p><a href="/profiles/{{ p.name }}/console">Open console</a></p>
-<form method="post" action="/profiles/{{ p.name }}/{% if run.running %}stop{% else %}start{% endif %}">
-  <input type="hidden" name="csrf" value="{{ token }}">
-  <button class="btn" type="submit">{% if run.running %}Stop{% else %}Start{% endif %}</button>
-</form>
-{% if run.running %}
-<form method="post" action="/profiles/{{ p.name }}/restart">
-  <input type="hidden" name="csrf" value="{{ token }}">
-  <button class="btn" type="submit">Restart</button>
-</form>
-{% endif %}
-{% if log %}<pre class="mono">{{ log|join("\n") }}</pre>{% endif %}
-
-<h3 id="maps">Maps</h3>
-{% if maint_error %}<pre class="error">{{ maint_error }}</pre>{% endif %}
-{% if maint_notice %}<p class="ok">{{ maint_notice }}</p>{% endif %}
-{% for m in map_problems %}<p class="notice">{{ m }}</p>{% endfor %}
-{% if maps %}
-<table class="checks">
-  {% for m in maps %}<tr><td>{{ m.name }}</td><td class="sub">{{ m.size_mb }} MB{% if m.custom %} - custom{% endif %}</td>
-    <td>{% if m.custom %}<form class="inline" method="post" action="/profiles/{{ p.name }}/maps/remove/{{ m.name }}"><input type="hidden" name="csrf" value="{{ token }}"><button class="btn secondary" type="submit">Remove</button></form>{% endif %}</td></tr>{% endfor %}
-</table>
-{% else %}<p class="sub">Install the server to see its maps.</p>{% endif %}
-<form class="inline" method="post" action="/profiles/{{ p.name }}/maps/add">
-  <input type="hidden" name="csrf" value="{{ token }}">
-  <button class="btn secondary" type="submit">Add a custom map (.bsp)...</button>
-</form>
-<p class="sub">After adding a map, list it in the map cycle above and save. Players without the map need it downloaded (not handled by this app yet).</p>
-
-<h3 id="backups">Backups</h3>
-<form class="inline" method="post" action="/profiles/{{ p.name }}/backups/create">
-  <input type="hidden" name="csrf" value="{{ token }}">
-  <button class="btn secondary" type="submit">Back up settings and configs now</button>
-</form>
-{% for b in backups %}
-  <form class="inline" method="post" action="/profiles/{{ p.name }}/backups/restore" onsubmit="return confirm('Restore this backup? Current settings and config files are replaced.')">
-    <input type="hidden" name="csrf" value="{{ token }}"><input type="hidden" name="backup" value="{{ b.path.stem }}">
-    {{ b.created.strftime("%d %b %Y %H:%M") }} ({{ b.size_kb }} KB) <button class="btn secondary" type="submit">Restore</button>
+{# ---------------- Add-ons ---------------- #}
+<section class="tabpanel panel" id="addons">
+  <h3>Add-ons</h3>
+  {% if addon_error %}<pre class="error">{{ addon_error }}</pre>{% endif %}
+  {% if addon_notice %}<p class="success toast">{{ addon_notice }}</p>{% endif %}
+  <table class="data">
+  {% for row in addon_rows %}
+    <tr>
+      <td><strong>{{ row.a.title }}</strong><div class="sub">{{ row.a.version }}{% if row.a.note %} - {{ row.a.note }}{% endif %}</div></td>
+      <td style="text-align:right">
+        {% if row.installed %}
+          <form class="inline" method="post" action="/profiles/{{ p.name }}/addons/remove/{{ row.key }}" onsubmit="return confirm('Remove {{ row.a.title }}?')">
+            <input type="hidden" name="csrf" value="{{ token }}">
+            <span class="badge ok">installed</span> <button class="btn secondary small" type="submit">Remove</button>
+          </form>
+        {% else %}
+          <form class="inline" method="post" action="/profiles/{{ p.name }}/addons/install/{{ row.key }}">
+            <input type="hidden" name="csrf" value="{{ token }}">
+            {% if row.a.opt_in %}
+              <p class="notice" style="text-align:left">{{ row.a.disclaimer }}</p>
+              <label class="check"><input type="checkbox" name="accept"> I understand and want to install it</label>
+            {% endif %}
+            <button class="btn" type="submit">Install</button>
+          </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </table>
+  {% if rcbot %}
+  <h4>Bots</h4>
+  <p>{{ rcbot.bots }} bot{{ "" if rcbot.bots == 1 else "s" }}{% if rcbot.supermode %}, hard mode{% endif %}.
+    <a class="btn secondary small" href="/profiles/{{ p.name }}/bots">Open the Bots tab</a></p>
+  <p class="sub">Count, kicking, behaviour and names are all on the Bots tab. Waypoint files (.rcw) go in <span class="mono">{{ waypoints }}</span></p>
+  <form class="inline" method="post" action="/profiles/{{ p.name }}/addons/waypoints">
+    <input type="hidden" name="csrf" value="{{ token }}"><button class="btn secondary small" type="submit">Open waypoint folder</button>
   </form>
-{% else %}<p class="sub">No backups yet. A backup is also made before each daily restart and each update. Passwords are never included.</p>{% endfor %}
+  {% endif %}
+  {% if voting is not none %}
+  <h4>Map voting (SourceMod)</h4>
+  <form method="post" action="/profiles/{{ p.name }}/addons/voting">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <label class="check"><input type="checkbox" name="enabled" {% if voting %}checked{% endif %}> Let players vote for the next map (rockthevote, nominations, mapchooser)</label>
+    <button class="btn" type="submit">Save</button>
+  </form>
+  {% endif %}
+  {% if addon_rows|selectattr("installed")|list %}
+  <form class="inline" method="post" action="/profiles/{{ p.name }}/addons/verify" style="margin-top:1rem">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <button class="btn secondary" type="submit">Check that add-ons are loaded</button>
+    <span class="hint">The server must be running.</span>
+  </form>
+  {% endif %}
+</section>
 
-<h3 id="updates">Server updates</h3>
-<p>Installed build: <span class="mono">{{ installed_build or "unknown" }}</span>
-  {% if latest_build and installed_build and latest_build != installed_build %}- <strong class="ok">update available ({{ latest_build }})</strong>{% elif latest_build %}- up to date{% endif %}</p>
-<form class="inline" method="post" action="/profiles/{{ p.name }}/updates/check">
-  <input type="hidden" name="csrf" value="{{ token }}"><button class="btn secondary" type="submit">Check for updates</button>
-</form>
-<form class="inline" method="post" action="/profiles/{{ p.name }}/updates/apply" onsubmit="return confirm('Update now? A running server is stopped, backed up, updated and started again.')">
-  <input type="hidden" name="csrf" value="{{ token }}"><button class="btn secondary" type="submit">Update now</button>
-</form>
+{# ---------------- Backups and updates ---------------- #}
+<section class="tabpanel panel" id="maintenance">
+  <h3 id="backups">Backups</h3>
+  <form class="inline" method="post" action="/profiles/{{ p.name }}/backups/create">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <button class="btn secondary" type="submit">Back up settings and configs now</button>
+  </form>
+  {% for b in backups %}
+    <form class="inline" method="post" action="/profiles/{{ p.name }}/backups/restore" onsubmit="return confirm('Restore this backup? Current settings and config files are replaced.')">
+      <input type="hidden" name="csrf" value="{{ token }}"><input type="hidden" name="backup" value="{{ b.path.stem }}">
+      {{ b.created.strftime("%d %b %Y %H:%M") }} <span class="sub">({{ b.size_kb }} KB)</span> <button class="btn secondary small" type="submit">Restore</button>
+    </form>
+  {% else %}<p class="sub">No backups yet. One is also made before each daily restart and each update. Passwords are never included.</p>{% endfor %}
 
-<h3 id="network">Network and firewall</h3>
-{% if net_error %}<pre class="error">{{ net_error }}</pre>{% endif %}
-{% if net_notice %}<p class="ok">{{ net_notice }}</p>{% endif %}
-{% for w in warnings %}<p class="notice">{{ w }}</p>{% endfor %}
-<p>Windows Firewall rule for port {{ p.game_port }} (UDP and TCP, local network only):
-  <strong>{% if fw_rule is none %}could not be checked{% elif fw_rule %}in place{% else %}not added{% endif %}</strong></p>
-<p class="sub">Optional. Joining from another PC already worked without it during testing; the rule makes that explicit and keeps it limited to your home network. Windows will ask for administrator permission when you press the button.</p>
-<form class="inline" method="post" action="/profiles/{{ p.name }}/firewall/{% if fw_rule %}remove{% else %}add{% endif %}">
-  <input type="hidden" name="csrf" value="{{ token }}">
-  <button class="btn secondary" type="submit">{% if fw_rule %}Remove firewall rule{% else %}Allow my home network through the firewall{% endif %}</button>
-</form>
-
-<h3 id="addons">Add-ons</h3>
-{% if addon_error %}<pre class="error">{{ addon_error }}</pre>{% endif %}
-{% if addon_notice %}<p class="ok">{{ addon_notice }}</p>{% endif %}
-<table class="checks">
-{% for row in addon_rows %}
-  <tr>
-    <td><strong>{{ row.a.title }}</strong><div class="sub">{{ row.a.version }}{% if row.a.note %} - {{ row.a.note }}{% endif %}</div></td>
-    <td>
-      {% if row.installed %}
-        <form class="inline" method="post" action="/profiles/{{ p.name }}/addons/remove/{{ row.key }}">
-          <input type="hidden" name="csrf" value="{{ token }}">
-          <span class="ok">installed</span> <button class="btn secondary" type="submit">Remove</button>
-        </form>
-      {% else %}
-        <form class="inline" method="post" action="/profiles/{{ p.name }}/addons/install/{{ row.key }}">
-          <input type="hidden" name="csrf" value="{{ token }}">
-          {% if row.a.opt_in %}
-            <p class="notice">{{ row.a.disclaimer }}</p>
-            <label class="check"><input type="checkbox" name="accept"> I understand and want to install it</label>
-          {% endif %}
-          <button class="btn" type="submit">Install</button>
-        </form>
-      {% endif %}
-    </td>
-  </tr>
-{% endfor %}
-</table>
-{% if rcbot %}
-<h4>Bots (RCBot2)</h4>
-<form method="post" action="/profiles/{{ p.name }}/addons/bots">
-  <input type="hidden" name="csrf" value="{{ token }}">
-  <label>Number of bots <input name="bots" value="{{ rcbot.bots }}"></label>
-  <label class="check"><input type="checkbox" name="hard" {% if rcbot.supermode %}checked{% endif %}> Hard mode (much better aim and reactions)</label>
-  <p class="sub">Bots count toward max players. An empty server sleeps, so bots appear when the first player joins. Applied when the server starts.</p>
-  <button class="btn" type="submit">Save bot settings</button>
-</form>
-<p>Waypoint files (.rcw) go in <span class="mono">{{ waypoints }}</span></p>
-<form class="inline" method="post" action="/profiles/{{ p.name }}/addons/waypoints">
-  <input type="hidden" name="csrf" value="{{ token }}"><button class="btn secondary" type="submit">Open waypoint folder</button>
-</form>
-{% endif %}
-{% if voting is not none %}
-<h4>Map voting (SourceMod)</h4>
-<form method="post" action="/profiles/{{ p.name }}/addons/voting">
-  <input type="hidden" name="csrf" value="{{ token }}">
-  <label class="check"><input type="checkbox" name="enabled" {% if voting %}checked{% endif %}> Let players vote for the next map (rockthevote, nominations, mapchooser)</label>
-  <button class="btn" type="submit">Save</button>
-</form>
-{% endif %}
-{% if addon_rows|selectattr("installed")|list %}
-<form class="inline" method="post" action="/profiles/{{ p.name }}/addons/verify">
-  <input type="hidden" name="csrf" value="{{ token }}">
-  <button class="btn secondary" type="submit">Check that add-ons are loaded</button>
-</form>
+  <h3 id="updates">Server updates</h3>
+  <p>Installed build: <span class="mono">{{ installed_build or "unknown" }}</span>
+    {% if latest_build and installed_build and latest_build != installed_build %}- <strong class="ok">update available ({{ latest_build }})</strong>{% elif latest_build %}- up to date{% endif %}</p>
+  <form class="inline" method="post" action="/profiles/{{ p.name }}/updates/check" style="display:inline-block">
+    <input type="hidden" name="csrf" value="{{ token }}"><button class="btn secondary" type="submit">Check for updates</button>
+  </form>
+  <form class="inline" method="post" action="/profiles/{{ p.name }}/updates/apply" style="display:inline-block" onsubmit="return confirm('Update now? A running server is stopped, backed up, updated and started again.')">
+    <input type="hidden" name="csrf" value="{{ token }}"><button class="btn secondary" type="submit">Update now</button>
+  </form>
+</section>
 {% endif %}
 
-<h3>Files and launch line</h3>
-<p class="mono">{{ launch }}</p>
-<form method="post" action="/profiles/{{ p.name }}/apply">
-  <input type="hidden" name="csrf" value="{{ token }}">
-  <button class="btn" type="submit">Write server.cfg, mapcycle and motd</button>
-</form>
+{# ---------------- Advanced ---------------- #}
+<section class="tabpanel panel" id="advanced" data-save>
+  <h3>Advanced</h3>
+  <label>Extra server.cfg lines <textarea form="main" name="extra_cfg" rows="5" class="mono">{{ p.extra_cfg }}</textarea>
+    <span class="hint">One setting per line, like <code>mp_timelimit 30</code>. They are added to the server's config every time it starts.</span></label>
+  <label>Extra launch arguments (one per line) <textarea form="main" name="extra_args" rows="2" class="mono">{{ p.extra_args|join("\n") }}</textarea></label>
+  {% if not is_new %}
+  <h4>Launch line</h4>
+  <p class="mono">{{ launch }}</p>
+  <form class="inline" method="post" action="/profiles/{{ p.name }}/apply">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <button class="btn secondary" type="submit">Write the config files now</button>
+    <span class="hint">This happens automatically on every start; use it to inspect the files.</span>
+  </form>
+  <h4>Copy this server</h4>
+  <form method="post" action="/profiles/{{ p.name }}/copy">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <label>New name <input name="new_name"></label>
+    {{ folder_field("new_dir", "", "Install folder for the copy") }}
+    <button class="btn secondary" type="submit">Copy</button>
+  </form>
+  <h4>Danger zone</h4>
+  <form method="post" action="/profiles/{{ p.name }}/delete"
+        onsubmit="return confirm('Delete this profile? Server files are not touched.')">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <button class="btn danger" type="submit">Delete profile</button>
+    <span class="hint">Removes the settings and firewall rule. The server files stay on disk.</span>
+  </form>
+  {% endif %}
+</section>
 
-<h3>Copy</h3>
-<form method="post" action="/profiles/{{ p.name }}/copy">
-  <input type="hidden" name="csrf" value="{{ token }}">
-  <label>New name <input name="new_name"></label>
-  {{ folder_field("new_dir", "", "Install folder for the copy") }}
-  <button class="btn" type="submit">Copy</button>
-</form>
-
-<h3>Delete</h3>
-<form method="post" action="/profiles/{{ p.name }}/delete"
-      onsubmit="return confirm('Delete this profile? Server files are not touched.')">
-  <input type="hidden" name="csrf" value="{{ token }}">
-  <button class="btn danger" type="submit">Delete profile</button>
-</form>
-{% endif %}
+<div class="savebar" id="savebar">
+  <button class="btn" type="submit" form="main">{% if is_new %}Create{% else %}Save settings{% endif %}</button>
+  <span class="dirty" id="dirty">You have unsaved changes</span>
+</div>
+<script src="{{ url_for('static', path='settings.js') }}"></script>
 {% endblock %}

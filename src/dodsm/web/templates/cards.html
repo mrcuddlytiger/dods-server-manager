@@ -2,20 +2,32 @@
 <div class="cards">
   {% for c in cards %}
   <div class="card">
-    <div><span class="light {{ c.light }}"></span><strong>{{ c.name }}</strong></div>
-    <div class="sub">{{ c.line }}</div>
-    {% if c.update %}<div class="notice small">Server update available - open Edit to update</div>{% endif %}
+    <div class="title">
+      <span class="light {{ c.light }}"></span><strong>{{ c.name }}</strong>
+      <span class="badge" style="margin-left:.6rem">{{ c.label or "stopped" }}</span>
+    </div>
+    {% if c.map is defined %}
+    <div class="stats"><span>Map <b>{{ c.map }}</b></span><span>Players <b>{{ c.humans }}</b></span><span>Bots <b>{{ c.bots }}</b></span><span>of <b>{{ c.max_players }}</b></span></div>
+    {% else %}<div class="sub">{{ c.line }}</div>{% endif %}
+    {% if c.address %}
+    <div class="join"><span class="sub">Join</span> <span class="mono">{{ c.address }}</span>
+      <button class="btn secondary small" type="button" onclick="copyText('{{ c.address }}', this)">Copy</button></div>
+    {% endif %}
+    {% if c.needs_update %}<div class="notice small">A server update is available. <a href="/profiles/{{ c.name }}#updates">Update it</a></div>{% endif %}
     {% if c.error %}<div class="error small">{{ c.error }}</div>{% endif %}
     <div class="row actions">
       {% if c.installing %}
         <a class="btn secondary" href="/wizard/install/{{ c.name }}">Progress</a>
       {% elif c.running %}
-        <button class="btn danger" hx-post="/cards/{{ c.name }}/stop" hx-target="#cards" hx-swap="innerHTML" hx-disabled-elt="this">Stop</button>
-        <button class="btn secondary" hx-post="/cards/{{ c.name }}/restart" hx-target="#cards" hx-swap="innerHTML" hx-disabled-elt="this">Restart</button>
+        <button class="btn danger" hx-post="/cards/{{ c.name }}/stop" hx-target="#cards" hx-swap="innerHTML" hx-disabled-elt="this"
+          hx-confirm="Stop {{ c.name }}?{% if c.humans %} {{ c.humans }} player{{ '' if c.humans == 1 else 's' }} will be disconnected.{% endif %}">Stop</button>
+        <button class="btn secondary" hx-post="/cards/{{ c.name }}/restart" hx-target="#cards" hx-swap="innerHTML" hx-disabled-elt="this"
+          hx-confirm="Restart {{ c.name }}?{% if c.humans %} {{ c.humans }} player{{ '' if c.humans == 1 else 's' }} will be disconnected.{% endif %}">Restart</button>
       {% else %}
         <button class="btn" hx-post="/cards/{{ c.name }}/start" hx-target="#cards" hx-swap="innerHTML" hx-disabled-elt="this">Start</button>
       {% endif %}
-      <a class="btn secondary" href="/profiles/{{ c.name }}">Edit</a>
+      <a class="btn secondary" href="/profiles/{{ c.name }}">Settings</a>
+      <a class="btn secondary" href="/profiles/{{ c.name }}/bots">Bots</a>
       <a class="btn secondary" href="/profiles/{{ c.name }}/console">Console</a>
     </div>
   </div>
@@ -23,7 +35,8 @@
 </div>
 {% else %}
 <div class="empty-state">
-  <p>No servers yet. The setup wizard walks you through creating one.</p>
-  <p><a class="btn" href="/wizard">Set up your first server</a></p>
+  <h3>No servers yet</h3>
+  <p>The setup wizard downloads and installs everything for you.</p>
+  <p><a class="btn big" href="/wizard">Set up your first server</a></p>
 </div>
 {% endif %}

@@ -82,3 +82,16 @@ def test_forms_have_browse_buttons(tmp_path, monkeypatch):
     monkeypatch.setattr(setup, "steam_reachable", lambda timeout=4.0: True)
     step2 = c.post("/wizard", data=form).text
     assert 'id="pick-install_dir"' in step2 and "Browse..." in step2
+
+
+def test_update_notice_only_when_the_build_really_differs(tmp_path):
+    """Regression: `c.update` in the template was dict.update, so the notice always showed."""
+    c, app = make(tmp_path)
+    manifest = tmp_path / "a" / "steamapps" / "appmanifest_232290.acf"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text('"AppState"\n{\n\t"buildid"\t\t"100"\n}\n')
+    assert "update is available" not in c.get("/cards").text  # nothing known yet
+    app.state.supervisor.latest_build = "100"
+    assert "update is available" not in c.get("/cards").text  # same build
+    app.state.supervisor.latest_build = "101"
+    assert "update is available" in c.get("/cards").text  # newer build exists

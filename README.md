@@ -64,15 +64,20 @@ button and a **Launch DoD:S and join** link.
 
 ## Everyday use
 
-**Dashboard.** One card per server with a status light (green running, amber starting, grey stopped),
-the current map and player count, and buttons: **Start / Stop / Restart**, **Edit**, **Console**.
+**Dashboard.** An intro, then one card per server: status, the address to join (with a Copy button),
+the current map, players and bots, and buttons: **Start / Stop / Restart**, **Settings**, **Bots**, **Console**.
 
-**Edit page** (everything about one server):
+**Every server has three tabs:** **Settings**, **Bots** and **Console**.
+
+**Settings** has its own tabs (everything about one server, one **Save settings** button):
 
 - Settings: name, folder, port, network adapter, max players, LAN-only, maps and map cycle, message
   of the day, raw extra `server.cfg` lines and extra launch arguments, RCON password (kept in the
   Windows keychain, never in a file), automatic restart after a crash, and an optional daily restart time.
-- **Maps:** add a custom `.bsp` map with a file dialog. Add it to the map cycle and save.
+- **Maps:** build the map rotation by adding maps from the installed list and moving them up or down;
+  add a custom `.bsp` map with a file dialog.
+- **Message of the day:** a formatting toolbar (bold, headings, colour, links, images, lists), a live
+  preview and a starter template. Images and links need a web address every player can reach.
 - **Add-ons:** Metamod:Source and RCBot2 (bots, bot count, hard mode, waypoint folder), with a check
   that they are really loaded. SourceMod is optional and explained below.
 - **Backups:** back up settings and config files, and restore them. One is also made before each
@@ -82,7 +87,15 @@ the current map and player count, and buttons: **Start / Stop / Restart**, **Edi
 - **Network and firewall:** adapter choice, warnings if the server could be reachable from outside,
   and an optional Windows Firewall rule (see below).
 
-**Console.** Live server log plus a command box with history (Up/Down arrows), over RCON.
+**Bots tab.** Change how many bots there are (live, on a running server), turn hard mode on or off, see
+who is on the server and kick a bot, tune behaviour (force a class, melee only, speed, how fast bots
+join and more), and edit the bot roster: names, side, class and skill. Needs the bots add-on.
+
+**Console.** Live server log (filter, problems only, pause, errors in red) plus a command box with
+history (Up/Down arrows) and quick-command buttons, over RCON.
+
+**Command cheat sheet** (top bar): 66 console commands, checked against a real server, with a
+search box, a Copy button and "Use in console".
 
 **Closing the window** hides the app in the system tray and your servers keep running. Open it again
 from the tray icon. **Quit** in the tray menu asks whether to stop running servers too.

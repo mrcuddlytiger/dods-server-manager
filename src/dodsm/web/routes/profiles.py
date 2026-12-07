@@ -17,7 +17,7 @@ from dodsm.services.addons import (
 from dodsm.services.backup import list_backups
 from dodsm.services.config import launch_args, write_config
 from dodsm.services.firewall import cleanup_on_delete, exposure_warnings, rule_exists
-from dodsm.services.maps import list_maps, mapcycle_problems
+from dodsm.services.maps import STOCK_MAPS, list_maps, mapcycle_problems
 from dodsm.services.netinfo import lan_interfaces
 from dodsm.services.process import ProcessError
 from dodsm.services.profiles import (
@@ -84,7 +84,10 @@ def form_to_settings(form: dict[str, str]) -> dict:
 
 def _render(request: Request, name: str, ctx: dict, status: int = 200) -> HTMLResponse:
     app = request.app
-    ctx = {"version": app.state.version, "token": app.state.token, **ctx}
+    ctx = {
+        "version": app.state.version, "token": app.state.token,
+        "stock_maps": sorted(STOCK_MAPS), **ctx,
+    }  # fmt: skip
     profile = ctx.get("p")
     if isinstance(profile, Profile) and not ctx.get("is_new") and "head" not in ctx:
         ctx["head"] = {  # status, address and controls for the server header

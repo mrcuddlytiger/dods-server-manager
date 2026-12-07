@@ -2,7 +2,7 @@
 {% macro server_head(p, head, tab, token) %}
 <div class="server-head">
   <h2><span class="light {{ 'green' if head.run.running else 'grey' }}"></span>{{ p.name }}</h2>
-  <span class="badge">{{ "running" if head.run.running else "stopped" }}</span>
+  <span class="badge" title="{{ 'process ' ~ head.run.pid if head.run.running else 'not running' }}">{{ "running" if head.run.running else "stopped" }}</span>
   <span class="mono sub">{{ head.address }}</span>
   <button class="btn secondary small" type="button" onclick="copyText('{{ head.address }}', this)">Copy address</button>
   <span class="spacer"></span>
