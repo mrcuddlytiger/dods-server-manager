@@ -1,0 +1,26 @@
+{# Header shown on every page of one server: name, status, controls, and the tabs. #}
+{% macro server_head(p, head, tab, token) %}
+<div class="server-head">
+  <h2><span class="light {{ 'green' if head.run.running else 'grey' }}"></span>{{ p.name }}</h2>
+  <span class="badge">{{ "running" if head.run.running else "stopped" }}</span>
+  <span class="mono sub">{{ head.address }}</span>
+  <button class="btn secondary small" type="button" onclick="copyText('{{ head.address }}', this)">Copy address</button>
+  <span class="spacer"></span>
+  <form method="post" action="/profiles/{{ p.name }}/{{ 'stop' if head.run.running else 'start' }}"
+        {% if head.run.running %}onsubmit="return confirm('Stop {{ p.name }}? Anyone playing will be disconnected.')"{% endif %}>
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <button class="btn {{ 'danger' if head.run.running else '' }}" type="submit">{{ "Stop" if head.run.running else "Start" }}</button>
+  </form>
+  {% if head.run.running %}
+  <form method="post" action="/profiles/{{ p.name }}/restart" onsubmit="return confirm('Restart {{ p.name }}? Anyone playing will be disconnected.')">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <button class="btn secondary" type="submit">Restart</button>
+  </form>
+  {% endif %}
+</div>
+<div class="subnav">
+  <a href="/profiles/{{ p.name }}" class="{{ 'active' if tab == 'settings' else '' }}">Settings</a>
+  <a href="/profiles/{{ p.name }}/bots" class="{{ 'active' if tab == 'bots' else '' }}">Bots</a>
+  <a href="/profiles/{{ p.name }}/console" class="{{ 'active' if tab == 'console' else '' }}">Console</a>
+</div>
+{% endmacro %}

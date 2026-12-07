@@ -27,6 +27,7 @@ from dodsm.services.profiles import (
     get_rcon_password,
     set_rcon_password,
 )
+from dodsm.services.setup import join_address
 from dodsm.services.updates import installed_build
 
 router = APIRouter()
@@ -84,6 +85,12 @@ def form_to_settings(form: dict[str, str]) -> dict:
 def _render(request: Request, name: str, ctx: dict, status: int = 200) -> HTMLResponse:
     app = request.app
     ctx = {"version": app.state.version, "token": app.state.token, **ctx}
+    profile = ctx.get("p")
+    if isinstance(profile, Profile) and not ctx.get("is_new") and "head" not in ctx:
+        ctx["head"] = {  # status, address and controls for the server header
+            "run": app.state.manager.status(profile.name),
+            "address": join_address(profile),
+        }
     return app.state.templates.TemplateResponse(request, name, ctx, status_code=status)
 
 

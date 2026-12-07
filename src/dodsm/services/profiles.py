@@ -10,7 +10,7 @@ import keyring
 import platformdirs
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-CURRENT_VERSION = 2
+CURRENT_VERSION = 3
 KEYRING_SERVICE = "dodsm"
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
 MAP_RE = re.compile(r"^[A-Za-z0-9_]+$")
@@ -25,6 +25,17 @@ class AddonSpec(BaseModel):
     version: str = "pinned"
     bots: int = Field(0, ge=0, le=32)
     supermode: bool = False  # RCBot2 'much higher skill and reactions' (rcbot_supermode)
+    settings: dict[str, str] = Field(default_factory=dict)  # saved RCBot2 cvars (see bots.py)
+
+    @field_validator("settings")
+    @classmethod
+    def _settings(cls, v: dict[str, str]) -> dict[str, str]:
+        for key, val in v.items():  # these end up as lines in RCBot2's config.ini
+            if not re.fullmatch(r"rcbot_[a-z0-9_]+", key) or not re.fullmatch(
+                r"[0-9.\-]{1,8}", val
+            ):
+                raise ValueError(f"bad bot setting {key!r}")
+        return v
 
 
 class RestartPolicy(BaseModel):
@@ -109,6 +120,12 @@ def migrate(data: dict[str, Any]) -> dict[str, Any]:
             if isinstance(addon, dict):
                 addon["supermode"] = addon.pop("difficulty", 0) >= 4
         data["version"] = version = 2
+    if version == 2:
+        # v3: RCBot2 add-on entries gained a 'settings' dict (defaults to empty).
+        for addon in data.get("addons", []):
+            if isinstance(addon, dict):
+                addon.setdefault("settings", {})
+        data["version"] = version = 3
     return data
 
 

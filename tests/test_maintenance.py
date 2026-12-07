@@ -274,3 +274,18 @@ def test_pages_need_token(web):
     c, *_ = web
     for path in ("maps/add", "backups/create", "updates/check", "updates/apply"):
         assert c.post(f"/profiles/m1/{path}", data={"csrf": "x"}).status_code == 403
+
+
+def test_backups_made_in_the_same_clock_tick_do_not_overwrite(tmp_path, monkeypatch):
+    from datetime import datetime as real
+
+    class Frozen(real):
+        @classmethod
+        def now(cls, tz=None):
+            return real(2026, 1, 1, 12, 0, 0, 5)
+
+    monkeypatch.setattr(B, "datetime", Frozen)
+    p = server(tmp_path)
+    ProfileStore(tmp_path / "p").create(p)
+    paths = {B.create_backup(p, tmp_path / "data", keep=9) for _ in range(3)}
+    assert len(paths) == 3 and len(B.list_backups("m1", tmp_path / "data")) == 3

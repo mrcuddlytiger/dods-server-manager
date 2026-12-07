@@ -1,0 +1,172 @@
+[
+ {
+  "key": "rcbot_force_class",
+  "label": "Force one class",
+  "help": "Every bot plays this class. Changing it kills living bots.",
+  "kind": "choice",
+  "default": "0",
+  "group": "Play style",
+  "choices": [
+   [
+    "0",
+    "No, bots pick their own"
+   ],
+   [
+    "1",
+    "Rifleman"
+   ],
+   [
+    "2",
+    "Assault"
+   ],
+   [
+    "3",
+    "Support"
+   ],
+   [
+    "4",
+    "Sniper"
+   ],
+   [
+    "5",
+    "Machine gunner"
+   ],
+   [
+    "6",
+    "Rocket"
+   ]
+  ]
+ },
+ {
+  "key": "rcbot_change_classes",
+  "label": "Change class now and then",
+  "help": "Bots switch class at random times.",
+  "kind": "bool",
+  "default": "0",
+  "group": "Play style"
+ },
+ {
+  "key": "rcbot_melee_only",
+  "label": "Melee only",
+  "help": "Bots only use knives and spades.",
+  "kind": "bool",
+  "default": "0",
+  "group": "Play style"
+ },
+ {
+  "key": "rcbot_dontcapture",
+  "label": "Ignore capture points",
+  "help": "Bots fight but never capture flags.",
+  "kind": "bool",
+  "default": "0",
+  "group": "Play style"
+ },
+ {
+  "key": "rcbot_prone_enemy_only",
+  "label": "Prone only near enemies",
+  "help": "Bots only go prone when they have an enemy.",
+  "kind": "bool",
+  "default": "1",
+  "group": "Play style"
+ },
+ {
+  "key": "rcbot_bots_form_squads",
+  "label": "Form squads",
+  "help": "Bots team up using voice commands.",
+  "kind": "bool",
+  "default": "1",
+  "group": "Play style"
+ },
+ {
+  "key": "rcbot_voice_cmds",
+  "label": "Voice commands",
+  "help": "Bots use voice commands.",
+  "kind": "bool",
+  "default": "1",
+  "group": "Play style"
+ },
+ {
+  "key": "rcbot_taunt",
+  "label": "Taunt",
+  "help": "Bots taunt.",
+  "kind": "bool",
+  "default": "0",
+  "group": "Play style"
+ },
+ {
+  "key": "rcbot_messaround",
+  "label": "Mess around at the start",
+  "help": "Bots fool around before the round begins.",
+  "kind": "bool",
+  "default": "1",
+  "group": "Play style"
+ },
+ {
+  "key": "rcbot_shoot_breakables",
+  "label": "Shoot breakable objects",
+  "help": "Bots shoot windows and crates.",
+  "kind": "bool",
+  "default": "1",
+  "group": "Play style"
+ },
+ {
+  "key": "rcbot_speed_boost",
+  "label": "Speed multiplier",
+  "help": "1 is normal. Higher is faster.",
+  "kind": "float",
+  "default": "1",
+  "group": "Skill",
+  "lo": 0.5,
+  "hi": 2
+ },
+ {
+  "key": "rcbot_stop",
+  "label": "Freeze bots",
+  "help": "Bots stop thinking and stand still. Handy for testing.",
+  "kind": "bool",
+  "default": "0",
+  "group": "Skill"
+ },
+ {
+  "key": "rcbot_addbottime",
+  "label": "Seconds between bots joining",
+  "help": "How quickly bots fill the server.",
+  "kind": "int",
+  "default": "5",
+  "group": "Joining",
+  "lo": 1,
+  "hi": 120
+ },
+ {
+  "key": "rcbot_nonrandom_profile",
+  "label": "Join in roster order",
+  "help": "Bots join in the order of the roster below, not randomly.",
+  "kind": "bool",
+  "default": "0",
+  "group": "Joining"
+ },
+ {
+  "key": "rcbot_nonrandom_kicking",
+  "label": "Kick the newest bot first",
+  "help": "When bots leave, the newest goes first.",
+  "kind": "bool",
+  "default": "0",
+  "group": "Joining"
+ },
+ {
+  "key": "rcbot_ignore_spectators",
+  "label": "Ignore spectators",
+  "help": "Spectators do not count when sizing the bot team.",
+  "kind": "bool",
+  "default": "0",
+  "group": "Joining"
+ },
+ {
+  "key": "rcbot_show_welcome_msg",
+  "label": "Welcome message",
+  "help": "Show RCBot2's welcome message when players join.",
+  "kind": "bool",
+  "default": "1",
+  "group": "Joining"
+ }
+]

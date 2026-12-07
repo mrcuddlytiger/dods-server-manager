@@ -125,6 +125,6 @@ def test_v1_profile_is_migrated(tmp_path):
     }  # fmt: skip
     (tmp_path / "p" / "old.json").write_text(json.dumps(old))
     p = store.load("old")
-    assert p.version == 2 and p.addons[0].supermode is True and p.addons[0].bots == 6
+    assert p.version == 3 and p.addons[0].supermode is True and p.addons[0].bots == 6
     store.save(p)
-    assert json.loads((tmp_path / "p" / "old.json").read_text())["version"] == 2
+    assert json.loads((tmp_path / "p" / "old.json").read_text())["version"] == 3

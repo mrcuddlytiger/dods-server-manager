@@ -1,0 +1,20 @@
+{% if problem %}<p class="sub">{{ problem }}</p>{% endif %}
+{% if running and not problem %}
+  {% set bots = people|selectattr("is_bot")|list %}
+  {% set humans = people|rejectattr("is_bot")|list %}
+  <p class="sub">{{ humans|length }} player{{ "" if humans|length == 1 else "s" }}, {{ bots|length }} bot{{ "" if bots|length == 1 else "s" }} right now.
+    {% if not people %}An empty server sleeps, so bots may not be listed until the first player joins.{% endif %}</p>
+  {% if people %}
+  <table class="data">
+    <tr><th>Name</th><th></th><th></th></tr>
+    {% for b in people %}
+    <tr>
+      <td>{{ b.name }}</td>
+      <td>{% if b.is_bot %}<span class="badge">bot</span>{% else %}<span class="badge ok">player</span>{% endif %}</td>
+      <td>{% if b.is_bot %}<button class="btn secondary small" hx-post="/profiles/{{ p.name }}/bots/kick" hx-vals='{"userid": "{{ b.userid }}"}'
+          hx-target="#live" hx-swap="innerHTML" hx-confirm="Kick {{ b.name }}? If your bot count is above what is left, another bot may join.">Kick</button>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+{% endif %}

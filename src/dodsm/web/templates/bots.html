@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% from "_server_head.html" import server_head %}
+{% block title %}Bots - {{ p.name }}{% endblock %}
+{% block content %}
+{{ server_head(p, head, "bots", token) }}
+{% if notice %}<p class="success toast">{{ notice }}</p>{% endif %}
+{% if error %}<pre class="error">{{ error }}</pre>{% endif %}
+
+{% if not spec %}
+<div class="empty-state">
+  <h3>Bots are not installed on this server</h3>
+  <p>Bots are computer-controlled players, added by RCBot2 (about 40 MB).</p>
+  <p><a class="btn" href="/profiles/{{ p.name }}#addons">Install bots in Add-ons</a></p>
+</div>
+{% else %}
+
+<div class="panel">
+  <h3>How many bots</h3>
+  <form method="post" action="/profiles/{{ p.name }}/bots/count" class="wide">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <div class="row">
+      <label>Number of bots
+        <input type="number" name="bots" value="{{ spec.bots }}" min="0" max="{{ [32, p.max_players]|min }}" style="width:7rem"></label>
+      <label class="check" style="margin-top:1.3rem"><input type="checkbox" name="hard" {% if spec.supermode %}checked{% endif %}> Hard mode (much better aim and reactions)</label>
+      <button class="btn" type="submit" style="margin-top:1.3rem">Save</button>
+    </div>
+    <p class="hint">{{ "The server is running, so changes apply right away; bots join or leave over a few seconds." if running else "The server is stopped. Changes apply when it starts." }}
+      Bots count toward max players ({{ p.max_players }}). An empty server sleeps, so bots appear when the first player joins.</p>
+  </form>
+  {% if running %}
+  <form method="post" action="/profiles/{{ p.name }}/bots/remove-all" class="inline" onsubmit="return confirm('Remove every bot from the running server? They come back after a restart.')">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <button class="btn secondary" type="submit">Remove all bots for now</button>
+    <span class="hint">The saved number above is not changed.</span>
+  </form>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <h3>On the server now</h3>
+  <div id="live" hx-get="/profiles/{{ p.name }}/bots/live" hx-trigger="load, every 6s" hx-swap="innerHTML"></div>
+</div>
+
+<div class="panel" id="settings">
+  <h3>Behaviour</h3>
+  <form method="post" action="/profiles/{{ p.name }}/bots/settings" class="wide">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    {% for g in groups %}
+    <h4>{{ g }}</h4>
+    <div class="grid2" style="max-width:none">
+      {% for s in all_settings if s.group == g %}
+        {% if s.kind == "bool" %}
+        <label class="check" title="{{ s.help }}"><input type="checkbox" name="{{ s.key }}" value="1" {% if settings[s.key] == "1" %}checked{% endif %}>
+          <span>{{ s.label }}<br><span class="hint">{{ s.help }}</span></span></label>
+        {% elif s.kind == "choice" %}
+        <label>{{ s.label }}<select name="{{ s.key }}">{% for v, l in s.choices %}<option value="{{ v }}" {% if settings[s.key] == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+          <span class="hint">{{ s.help }}</span></label>
+        {% else %}
+        <label>{{ s.label }}<input type="number" name="{{ s.key }}" value="{{ settings[s.key] }}" min="{{ s.lo }}" max="{{ s.hi }}" step="{{ 'any' if s.kind == 'float' else 1 }}">
+          <span class="hint">{{ s.help }}</span></label>
+        {% endif %}
+      {% endfor %}
+    </div>
+    {% endfor %}
+    <div class="row">
+      <button class="btn" type="submit">Save behaviour</button>
+      <button class="btn secondary" type="submit" formaction="/profiles/{{ p.name }}/bots/settings/reset" formnovalidate onclick="return confirm('Reset all of these to RCBot2 defaults?')">Reset to defaults</button>
+    </div>
+    <p class="hint">Saved settings are written to RCBot2's config and sent to the running server. Changing "Force one class" kills bots that are alive.</p>
+  </form>
+</div>
+
+<div class="panel" id="roster">
+  <h3>Bot roster</h3>
+  <p class="sub">Each row is a bot that can join: its name, side, class and skill. Names show in the game. Changes affect bots that join later; kick a bot above to make it rejoin with its new details.
+    Removing and reinstalling the bots add-on resets the roster.</p>
+  <table class="data">
+    <tr><th>Name</th><th>Side</th><th>Class</th><th title="0 to 100">Aim</th><th title="0 to 100">Bravery</th><th title="1 to 20">Turn speed</th><th></th></tr>
+    {% for b in roster %}
+    <tr>
+      <form method="post" action="/profiles/{{ p.name }}/bots/roster/{{ b.id }}" id="r{{ b.id }}" class="wide"></form>
+      <td><input form="r{{ b.id }}" name="name" value="{{ b.name }}" maxlength="31"></td>
+      <td><select form="r{{ b.id }}" name="team">{% for v, l in teams %}<option value="{{ v }}" {% if b.team == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+      <td><select form="r{{ b.id }}" name="class">{% for v, l in classes %}<option value="{{ v }}" {% if b.cls == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+      <td><input form="r{{ b.id }}" name="aim_skill" type="number" min="0" max="100" value="{{ b.aim_skill }}" style="width:5rem"></td>
+      <td><input form="r{{ b.id }}" name="braveness" type="number" min="0" max="100" value="{{ b.braveness }}" style="width:5rem"></td>
+      <td><input form="r{{ b.id }}" name="sensitivity" type="number" min="1" max="20" value="{{ b.sensitivity }}" style="width:5rem"></td>
+      <td class="row" style="flex-wrap:nowrap">
+        <input form="r{{ b.id }}" type="hidden" name="csrf" value="{{ token }}">
+        <button form="r{{ b.id }}" class="btn secondary small" type="submit">Save</button>
+        <button class="btn danger small" type="submit" formmethod="post" formaction="/profiles/{{ p.name }}/bots/roster/{{ b.id }}/delete"
+          form="d{{ b.id }}" onclick="return confirm('Remove {{ b.name|e }} from the roster?')">Remove</button>
+        <form id="d{{ b.id }}" method="post" action="/profiles/{{ p.name }}/bots/roster/{{ b.id }}/delete" style="display:none"><input type="hidden" name="csrf" value="{{ token }}"></form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <details class="fold" style="margin-top:1rem"><summary>Add a bot to the roster</summary><div>
+    <form method="post" action="/profiles/{{ p.name }}/bots/roster/add" class="wide">
+      <input type="hidden" name="csrf" value="{{ token }}">
+      <div class="grid2">
+        <label>Name <input name="name" maxlength="31" required placeholder="Sgt. Slaughter"></label>
+        <label>Side <select name="team">{% for v, l in teams %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
+        <label>Class <select name="class">{% for v, l in classes %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
+        <label>Aim (0-100) <input name="aim_skill" type="number" min="0" max="100" value="50"></label>
+        <label>Bravery (0-100) <input name="braveness" type="number" min="0" max="100" value="50"></label>
+        <label>Turn speed (1-20) <input name="sensitivity" type="number" min="1" max="20" value="10"></label>
+      </div>
+      <button class="btn" type="submit">Add to roster</button>
+    </form>
+  </div></details>
+  <p class="hint">Class names follow RCBot2's numbering for DoD:S and have not been confirmed in-game yet.</p>
+</div>
+{% endif %}
+{% endblock %}

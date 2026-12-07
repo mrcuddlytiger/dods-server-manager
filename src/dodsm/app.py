@@ -13,6 +13,7 @@ from dodsm.services.jobs import JobRunner
 from dodsm.services.process import ProcessManager, Supervisor
 from dodsm.services.profiles import ProfileStore
 from dodsm.web.routes import addons as addon_routes
+from dodsm.web.routes import bots as bot_routes
 from dodsm.web.routes import console as console_routes
 from dodsm.web.routes import dialogs as dialog_routes
 from dodsm.web.routes import firewall as firewall_routes
@@ -55,6 +56,7 @@ def create_app(
         )
 
     app.include_router(addon_routes.router)
+    app.include_router(bot_routes.router)
     app.include_router(firewall_routes.router)
     app.include_router(maintenance_routes.router)
     app.include_router(wizard_routes.router)

@@ -11,10 +11,24 @@
     document.addEventListener("htmx:configRequest", (e) => {
       e.detail.headers["X-CSRF-Token"] = document.querySelector('meta[name="csrf-token"]').content;
     });
+    function copyText(text, btn) {
+      navigator.clipboard.writeText(text).then(() => {
+        const old = btn.textContent; btn.textContent = "Copied"; setTimeout(() => btn.textContent = old, 1200);
+      });
+    }
   </script>
 </head>
 <body>
-  <header><h1>DoD:S Server Manager</h1><span class="ver">v{{ version }}</span></header>
+  {% set path = request.url.path %}
+  <header class="topbar">
+    <a class="brand" href="/"><b>DoD:S</b> Server Manager</a>
+    <nav class="nav">
+      <a href="/" class="{{ 'active' if path == '/' or path.startswith('/profiles') else '' }}">Servers</a>
+      <a href="/wizard" class="{{ 'active' if path.startswith('/wizard') else '' }}">New server</a>
+      <a href="/commands" class="{{ 'active' if path.startswith('/commands') else '' }}">Command cheat sheet</a>
+    </nav>
+    <span class="ver">v{{ version }}</span>
+  </header>
   <main>{% block content %}{% endblock %}</main>
 </body>
 </html>

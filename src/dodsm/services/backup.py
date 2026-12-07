@@ -4,7 +4,7 @@ import json
 import re
 import zipfile
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import platformdirs
@@ -49,7 +49,11 @@ def create_backup(profile: Profile, data_dir: Path | None = None, keep: int = KE
     game = profile.install_dir / "dod"
     out_dir = backups_dir(profile.name, data_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    target = out_dir / f"{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}.zip"
+    stamp = datetime.now()
+    target = out_dir / f"{stamp.strftime('%Y%m%d-%H%M%S-%f')}.zip"
+    while target.exists():  # two backups in one clock tick must not overwrite each other
+        stamp += timedelta(microseconds=1)
+        target = out_dir / f"{stamp.strftime('%Y%m%d-%H%M%S-%f')}.zip"
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(PROFILE_ENTRY, profile.model_dump_json(indent=2))
         for path in _files(profile):

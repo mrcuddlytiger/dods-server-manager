@@ -85,6 +85,8 @@ def patch_rcbot_config(profile: Profile) -> Path | None:
         r"rcbotd config max_bots": f"rcbotd config max_bots {spec.bots}",
         r"rcbot_supermode": f"rcbot_supermode {1 if spec.supermode else 0}",
     }
+    for key, value in spec.settings.items():  # validated by AddonSpec
+        wanted[re.escape(key)] = f"{key} {value}"
     for key, line in wanted.items():
         text, n = re.subn(rf"^{key}(?:[ \t].*)?$", line, text, flags=re.MULTILINE)
         if n == 0:
