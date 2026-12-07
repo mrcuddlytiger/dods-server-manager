@@ -178,3 +178,13 @@ def test_verify_reports_missing_plugin(env):
     prof = A.install_addon(prof, store, "rcbot2")
     checks = A.verify_addons(prof, run=lambda p, c: "Listing 0 plugins")
     assert [(c.name, c.ok) for c in checks] == [("metamod", True), ("rcbot2", False)]
+
+
+def test_bot_settings_chosen_before_first_install_are_kept(env):
+    """The wizard saves bots=N, then setup installs rcbot2 (and Metamod first)."""
+    store, prof, _ = env
+    prof = store.update("a", addons=[{"name": "rcbot2", "bots": 6, "supermode": True}])
+    prof = A.install_addon(prof, store, "rcbot2")
+    spec = next(a for a in store.load("a").addons if a.name == "rcbot2")
+    assert (spec.bots, spec.supermode) == (6, True)
+    assert [a.name for a in prof.addons] == ["metamod", "rcbot2"]

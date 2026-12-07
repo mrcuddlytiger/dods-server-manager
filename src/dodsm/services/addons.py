@@ -126,9 +126,15 @@ def installed_addons(profile: Profile) -> dict[str, str]:
     return {name: info["version"] for name, info in read_manifest(profile).items()}
 
 
-def _sync_profile(store: ProfileStore, profile: Profile) -> Profile:
-    """Make profile.addons match what is installed (keeps bot settings)."""
-    old = {a.name: a for a in profile.addons}
+def _sync_profile(
+    store: ProfileStore, profile: Profile, wanted: dict[str, AddonSpec] | None = None
+) -> Profile:
+    """Make profile.addons match what is installed (keeps bot settings).
+
+    `wanted` holds settings chosen before installing (e.g. the wizard's bot count) that a
+    dependency's sync must not lose.
+    """
+    old = {**(wanted or {}), **{a.name: a for a in profile.addons}}
     specs = [
         old.get(n) or AddonSpec(name=n)  # type: ignore[arg-type]
         for n in installed_addons(profile)
@@ -153,6 +159,7 @@ def install_addon(
         raise AddonError(f"{addon.title} needs you to accept this first:\n{addon.disclaimer}")
     if not (game_dir(profile)).is_dir():
         raise AddonError("Install the server first; its 'dod' folder does not exist yet.")
+    wanted = {a.name: a for a in profile.addons}  # survives the dependency's own sync
     for dep in addon.requires:
         if dep not in installed_addons(profile):
             profile = install_addon(profile, store, dep, progress, False, cache)
@@ -166,7 +173,7 @@ def install_addon(
     manifest[name] = {"version": addon.version, "files": files}
     _write_manifest(profile, manifest)
     progress(f"{addon.title} {addon.version} installed ({len(files)} files)")
-    return _sync_profile(store, profile)
+    return _sync_profile(store, profile, wanted)
 
 
 def _delete_files(profile: Profile, files: list[str]) -> None:
