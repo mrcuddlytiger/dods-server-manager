@@ -3,6 +3,13 @@
 {% block content %}
 <p><a href="/profiles/{{ p.name }}">&larr; {{ p.name }}</a></p>
 <h2>Console: {{ p.name }}</h2>
+<div class="row logbar">
+  <input id="filter" placeholder="Filter the log (text)" autocomplete="off">
+  <label class="check"><input type="checkbox" id="problems"> Problems only</label>
+  <label class="check"><input type="checkbox" id="pause"> Pause</label>
+  <button class="btn secondary" type="button" id="clear">Clear</button>
+  <span class="sub" id="count"></span>
+</div>
 <pre id="log" class="mono console"></pre>
 <form id="cmdform" hx-post="/profiles/{{ p.name }}/rcon" hx-target="#replies" hx-swap="beforeend"
       hx-on::after-request="this.reset()">
@@ -13,12 +20,42 @@
 <div id="replies" class="mono"></div>
 <script>
   const log = document.getElementById("log");
+  const filter = document.getElementById("filter");
+  const problems = document.getElementById("problems");
+  const pause = document.getElementById("pause");
+  const count = document.getElementById("count");
+  const PROBLEM = /error|warn|fail|unknown command|can't|cannot|unable|not found|crash|fatal/i;
+  const MAX = 5000;
+  let lines = [], pending = [];
+
+  function visible(line) {
+    if (problems.checked && !PROBLEM.test(line)) return false;
+    const q = filter.value.trim().toLowerCase();
+    return !q || line.toLowerCase().includes(q);
+  }
+  function render() {
+    const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+    const shown = lines.filter(visible);
+    log.textContent = shown.join("\n") + (shown.length ? "\n" : "");
+    count.textContent = shown.length + " of " + lines.length + " lines" + (pending.length ? " (" + pending.length + " paused)" : "");
+    if (stick) log.scrollTop = log.scrollHeight;
+  }
+  function add(line) {
+    lines.push(line);
+    if (lines.length > MAX) lines = lines.slice(-MAX);
+  }
   const es = new EventSource("/profiles/{{ p.name }}/console/stream");
   es.onmessage = (e) => {
-    const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
-    log.textContent += JSON.parse(e.data) + "\n";
-    if (stick) log.scrollTop = log.scrollHeight;
+    const line = JSON.parse(e.data);
+    if (pause.checked) { pending.push(line); count.textContent = pending.length + " new lines while paused"; return; }
+    add(line);
+    render();
   };
+  pause.addEventListener("change", () => { if (!pause.checked) { pending.forEach(add); pending = []; render(); } });
+  filter.addEventListener("input", render);
+  problems.addEventListener("change", render);
+  document.getElementById("clear").addEventListener("click", () => { lines = []; pending = []; render(); });
+
   const key = "dodsm-history-{{ p.name }}";
   let hist = JSON.parse(localStorage.getItem(key) || "[]"), idx = hist.length;
   const cmd = document.getElementById("cmd");

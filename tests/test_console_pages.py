@@ -49,3 +49,10 @@ def test_ensure_rcon_creates_once(tmp_path, memory_keyring):
     assert p.rcon_secret == "keyring:dodsm/a" and len(first) >= 20
     store.ensure_rcon(p)
     assert memory_keyring.data[("dodsm", "a")] == first
+
+
+def test_console_page_has_log_filters(tmp_path):
+    c, _ = setup(tmp_path)
+    page = c.get("/profiles/a/console").text
+    for control in ('id="filter"', 'id="problems"', 'id="pause"', 'id="clear"'):
+        assert control in page
