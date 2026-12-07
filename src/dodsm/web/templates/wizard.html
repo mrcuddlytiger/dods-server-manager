@@ -2,7 +2,7 @@
 {% from "_macros.html" import folder_field %}
 {% block title %}Setup - DoD:S Server Manager{% endblock %}
 {% macro carry(skip) %}
-  {% for k in ["name", "install_dir", "hostname", "max_players", "start_map", "lan_only", "consent"] %}
+  {% for k in ["name", "install_dir", "hostname", "max_players", "start_map", "lan_only", "consent", "bots_on", "bots", "hard"] %}
     {% if k not in skip %}<input type="hidden" name="{{ k }}" value="{{ v[k] }}">{% endif %}
   {% endfor %}
 {% endmacro %}
@@ -14,7 +14,7 @@
 </ol>
 {% if error %}<pre class="error">{{ error }}</pre>{% endif %}
 
-<form method="post" action="{% if step == 5 %}/wizard/install{% else %}/wizard{% endif %}">
+<form method="post" action="{% if step == 6 %}/wizard/install{% else %}/wizard{% endif %}">
   <input type="hidden" name="csrf" value="{{ token }}">
   <input type="hidden" name="step" value="{{ step }}">
 
@@ -61,6 +61,14 @@
     {{ carry(["lan_only"]) }}
 
   {% elif step == 5 %}
+    <h3>Bots</h3>
+    <label class="check"><input type="checkbox" name="bots_on" {% if v.bots_on == "on" %}checked{% endif %}> Add computer-controlled bots (RCBot2) so the server is never empty</label>
+    <label>Number of bots <input name="bots" value="{{ v.bots }}"></label>
+    <label class="check"><input type="checkbox" name="hard" {% if v.hard == "on" %}checked{% endif %}> Hard mode (much better aim and reactions)</label>
+    <p class="sub">Installs Metamod:Source and RCBot2 (about 40 MB). Bots count toward max players and appear when the first player joins.</p>
+    {{ carry(["bots_on", "bots", "hard"]) }}
+
+  {% elif step == 6 %}
     <h3>Review and install</h3>
     <table class="checks">
       <tr><td>Name</td><td>{{ v.name }}</td></tr>
@@ -69,6 +77,7 @@
       <tr><td>Max players</td><td>{{ v.max_players }}</td></tr>
       <tr><td>Starting map</td><td>{{ v.start_map }}</td></tr>
       <tr><td>LAN only</td><td>{{ 'yes' if v.lan_only == 'on' else 'no' }}</td></tr>
+      <tr><td>Bots</td><td>{% if v.bots_on == 'on' %}{{ v.bots }}{% if v.hard == 'on' %} (hard mode){% endif %}{% else %}none{% endif %}</td></tr>
     </table>
     <p class="sub">Installing can take a while. You can leave this page open and watch the progress.</p>
     {{ carry([]) }}
@@ -76,7 +85,7 @@
 
   <div class="row">
     {% if step > 1 %}<button class="btn secondary" type="submit" name="action" value="back" formaction="/wizard" formnovalidate>Back</button>{% endif %}
-    <button class="btn" type="submit" name="action" value="next">{% if step == 5 %}Install{% else %}Next{% endif %}</button>
+    <button class="btn" type="submit" name="action" value="next">{% if step == 6 %}Install{% else %}Next{% endif %}</button>
   </div>
 </form>
 {% endblock %}

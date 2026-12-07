@@ -8,6 +8,12 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
+from dodsm.services.addons import (
+    installed_addons,
+    load_catalog,
+    map_voting_enabled,
+    waypoints_dir,
+)
 from dodsm.services.config import launch_args, write_config
 from dodsm.services.process import ProcessError
 from dodsm.services.profiles import (
@@ -29,6 +35,16 @@ async def read_form(request: Request) -> dict[str, str]:
     if not hmac.compare_digest(sent, request.app.state.token):
         raise HTTPException(403, "Missing or wrong session token.")
     return form
+
+
+def addon_rows(profile: Profile) -> list[dict]:
+    have = installed_addons(profile)
+    return [{"a": a, "installed": have.get(k), "key": k} for k, a in load_catalog().items()]
+
+
+def voting_state(profile: Profile) -> bool | None:
+    """None when SourceMod is not installed, otherwise whether map voting is on."""
+    return map_voting_enabled(profile) if "sourcemod" in installed_addons(profile) else None
 
 
 def _lines(text: str) -> list[str]:
@@ -96,7 +112,13 @@ def form_to_settings_safe(form: dict[str, str]) -> dict:
 
 @router.get("/profiles/{name}", response_class=HTMLResponse)
 def detail(
-    request: Request, name: str, saved: str = "", applied: str = "", run_error: str = ""
+    request: Request,
+    name: str,
+    saved: str = "",
+    applied: str = "",
+    run_error: str = "",
+    addon_notice: str = "",
+    addon_error: str = "",
 ) -> HTMLResponse:
     try:
         p = _store(request).load(name)
@@ -113,6 +135,12 @@ def detail(
             "run": request.app.state.manager.status(p.name),
             "log": request.app.state.manager.tail_log(p.name, 15),
             "run_error": run_error,
+            "addon_notice": addon_notice,
+            "addon_error": addon_error,
+            "addon_rows": addon_rows(p),
+            "rcbot": next((a for a in p.addons if a.name == "rcbot2"), None),
+            "voting": voting_state(p),
+            "waypoints": str(waypoints_dir(p)),
         },
     )  # fmt: skip
 

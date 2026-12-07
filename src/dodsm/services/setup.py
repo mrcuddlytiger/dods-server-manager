@@ -6,6 +6,7 @@ from pathlib import Path
 import httpx
 import platformdirs
 
+from dodsm.services.addons import install_addon
 from dodsm.services.config import write_config
 from dodsm.services.install import MIN_FREE_GB, install_server
 from dodsm.services.netinfo import server_host
@@ -89,6 +90,8 @@ def run_setup(
         confirm_download=lambda _msg: allow_big_download,
         steamcmd_dir=steamcmd_dir,
     )
+    if any(a.name == "rcbot2" and a.bots > 0 for a in profile.addons):
+        profile = install_addon(profile, store, "rcbot2", progress)  # keeps the bot settings
     progress("Writing server.cfg, mapcycle.txt and motd.txt")
     write_config(profile, get_rcon_password(profile))
     progress("Setup complete.")

@@ -35,6 +35,7 @@ def base(tmp_path, **kw):
     v = {
         "name": "w1", "install_dir": str(tmp_path / "w1"), "hostname": "Hi", "max_players": "16",
         "start_map": "dod_flash", "lan_only": "on", "consent": "on",
+        "bots_on": "on", "bots": "6", "hard": "",
     }  # fmt: skip
     return {**v, **kw}
 
@@ -66,8 +67,11 @@ def test_wizard_steps_and_validation(env):
     r = post(c, app, 3, **base(tmp, max_players="x"))
     assert r.status_code == 422
     assert "Network" in post(c, app, 3, **base(tmp)).text
-    assert "Review" in post(c, app, 4, **base(tmp)).text
-    assert "Basics" in post(c, app, 4, action="back", **base(tmp)).text
+    assert "Number of bots" in post(c, app, 4, **base(tmp)).text
+    assert "Review" in post(c, app, 5, **base(tmp)).text
+    r = post(c, app, 5, **base(tmp, bots="99"))
+    assert r.status_code == 422 and "Bots:" in r.text
+    assert "Network" in post(c, app, 5, action="back", **base(tmp)).text
 
 
 def test_unchecked_lan_only_is_kept(env):
@@ -75,6 +79,8 @@ def test_unchecked_lan_only_is_kept(env):
     data = base(tmp)
     del data["lan_only"]
     r = post(c, app, 4, **data)
+    assert "Number of bots" in r.text
+    r = post(c, app, 5, **{**data, "lan_only": ""})  # the browser carries it as a hidden field
     assert "Review" in r.text and "<td>LAN only</td><td>no</td>" in r.text
 
 
@@ -84,7 +90,9 @@ def test_install_creates_profile_runs_job_and_shows_join_address(env):
     assert r.status_code == 303 and r.headers["location"] == "/wizard/install/w1"
     wait_job(app, "w1")
     assert calls == [("w1", True)]
-    assert app.state.profiles.load("w1").max_players == 16
+    saved = app.state.profiles.load("w1")
+    assert saved.max_players == 16
+    assert [(a.name, a.bots) for a in saved.addons] == [("rcbot2", 6)]
     frag = c.get("/wizard/job/w1").text
     assert "Your server is ready" in frag and "steam://connect/" in frag and ":27015" in frag
 
@@ -111,3 +119,12 @@ def test_cards_show_status_light(env):
     wait_job(app, "w1")
     html = c.get("/cards").text
     assert "w1" in html and "light grey" in html and "Stopped" in html
+
+
+def test_no_bots_means_no_addons(env):
+    c, app, _, tmp = env
+    r = post(c, app, 5, **base(tmp, bots_on=""))
+    assert "Review" in r.text and "<td>Bots</td><td>none</td>" in r.text
+    c.post("/wizard/install", data={"csrf": app.state.token, **base(tmp, bots_on="")})
+    wait_job(app, "w1")
+    assert app.state.profiles.load("w1").addons == []

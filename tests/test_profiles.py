@@ -49,14 +49,22 @@ def test_mapcycle_motd_extra(tmp_path):
 def test_metamod_gets_two_maps_and_rcbot_lines(tmp_path):
     prof = make(
         tmp_path, start_map="dod_flash", mapcycle=["dod_flash", "dod_avalanche"],
-        addons=[AddonSpec(name="metamod"), AddonSpec(name="rcbot2", bots=8, difficulty=3)],
+        addons=[AddonSpec(name="metamod"), AddonSpec(name="rcbot2", bots=8, supermode=True)],
     )  # fmt: skip
     args = launch_args(prof)
     assert [args[i + 1] for i, a in enumerate(args) if a == "+map"] == [
         "dod_flash",
         "dod_avalanche",
     ]
-    assert "rcbotd addbot 8" in render_server_cfg(prof)
+    ini = prof.install_dir / "dod/addons/rcbot2/config/config.ini"
+    ini.parent.mkdir(parents=True)
+    ini.write_text(
+        "# c\nrcbotd config min_bots 3\nrcbotd config max_bots 10\nrcbot_supermode 0\nother 1\n"
+    )
+    write_config(prof)
+    out = ini.read_text()
+    assert "rcbotd config min_bots -1" in out and "rcbotd config max_bots 8" in out
+    assert "rcbot_supermode 1" in out and "other 1" in out and out.count("max_bots") == 1
 
 
 def test_rcon_password_only_in_cfg_when_given(tmp_path):
@@ -106,3 +114,17 @@ def test_launch_command_needs_install(tmp_path):
     (prof.install_dir).mkdir()
     (prof.install_dir / "srcds_win64.exe").write_bytes(b"")
     assert launch_command(prof)[0].endswith("srcds_win64.exe")
+
+
+def test_v1_profile_is_migrated(tmp_path):
+    store = ProfileStore(tmp_path / "p")
+    (tmp_path / "p").mkdir()
+    old = {
+        "version": 1, "name": "old", "install_dir": str(tmp_path / "x"),
+        "addons": [{"name": "rcbot2", "bots": 6, "difficulty": 4}, {"name": "metamod"}],
+    }  # fmt: skip
+    (tmp_path / "p" / "old.json").write_text(json.dumps(old))
+    p = store.load("old")
+    assert p.version == 2 and p.addons[0].supermode is True and p.addons[0].bots == 6
+    store.save(p)
+    assert json.loads((tmp_path / "p" / "old.json").read_text())["version"] == 2

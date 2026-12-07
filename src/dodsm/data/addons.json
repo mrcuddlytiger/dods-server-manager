@@ -1,0 +1,29 @@
+{
+  "metamod": {
+    "title": "Metamod:Source",
+    "version": "2.0.0-git1411",
+    "url": "https://mms.alliedmods.net/mmsdrop/2.0/mmsource-2.0.0-git1411-windows.zip",
+    "sha256": "d29a4aa23144b2a073a09f05efd1b6b1613f4a284ef76f7be7e28feae0f1c07e",
+    "requires": [],
+    "opt_in": false,
+    "note": "Pinned: RCBot2 rejects Metamod builds newer than git1411 (S1)."
+  },
+  "rcbot2": {
+    "title": "RCBot2 (bots)",
+    "version": "v2.0-alpha9",
+    "url": "https://github.com/APGRoboCop/rcbot2/releases/download/v2.0-alpha9/rcbot2alpha9.zip",
+    "sha256": "24c380fe864a5e8a1d15d76ed0440d1eb457e59ebf1a73dcd21037c4250dc0d3",
+    "requires": ["metamod"],
+    "opt_in": false,
+    "note": "Includes the DoD:S waypoints."
+  },
+  "sourcemod": {
+    "title": "SourceMod (optional extras, such as map voting)",
+    "version": "1.12.0-git7264",
+    "url": "https://sm.alliedmods.net/smdrop/1.12/sourcemod-1.12.0-git7264-windows.zip",
+    "sha256": "ee7def63ee19d56ad612fd7fd74acaa3434e89088ad55a651d795b0764de455a",
+    "requires": ["metamod"],
+    "opt_in": true,
+    "disclaimer": "Windows Defender quarantined this exact file during our testing (Trojan:Win32/Suschil!rfn); VirusTotal showed 6 of 52 generic detections, which usually means a false positive, but we could not prove it. SourceMod is an optional extra and nothing else needs it. If you choose to install it, you decide; this app never adds antivirus exclusions, so your antivirus may remove the files."
+  }
+}

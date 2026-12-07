@@ -9,14 +9,17 @@ from starlette.concurrency import run_in_threadpool
 
 from dodsm.services import setup
 from dodsm.services.process import ProcessError
-from dodsm.services.profiles import NAME_RE, Profile, ProfileError
+from dodsm.services.profiles import NAME_RE, AddonSpec, Profile, ProfileError
 from dodsm.services.query import query_server
 from dodsm.web.routes.profiles import _render, _store, perform_action, read_form
 
 router = APIRouter()
 
-STEPS = ["Welcome", "Name and folder", "Basics", "Network", "Review and install"]
-FIELDS = ["name", "install_dir", "hostname", "max_players", "start_map", "lan_only", "consent"]
+STEPS = ["Welcome", "Name and folder", "Basics", "Network", "Bots", "Review and install"]
+FIELDS = [
+    "name", "install_dir", "hostname", "max_players", "start_map", "lan_only", "consent",
+    "bots_on", "bots", "hard",
+]  # fmt: skip
 DEFAULTS = {
     "name": "my-server",
     "install_dir": "",
@@ -25,7 +28,17 @@ DEFAULTS = {
     "start_map": "dod_avalanche",
     "lan_only": "on",
     "consent": "",
+    "bots_on": "on",
+    "bots": "8",
+    "hard": "",
 }
+
+
+def _wanted_addons(v: dict[str, str]) -> list[AddonSpec]:
+    """The bots the user asked for. Installed (with Metamod) by setup; kept for retries."""
+    if v["bots_on"] != "on":
+        return []
+    return [AddonSpec(name="rcbot2", bots=int(v["bots"]), supermode=v["hard"] == "on")]
 
 
 def build_profile(v: dict[str, str]) -> Profile:
@@ -38,6 +51,7 @@ def build_profile(v: dict[str, str]) -> Profile:
             start_map=v["start_map"].strip(),
             mapcycle=[v["start_map"].strip()],
             lan_only=v["lan_only"] == "on",
+            addons=_wanted_addons(v),
         )
     except ValueError as e:
         raise ProfileError(str(e)) from e
@@ -62,6 +76,13 @@ def validate_step(request: Request, step: int, v: dict[str, str]) -> None:
             if existing.install_dir.resolve() != Path(v["install_dir"].strip()).resolve():
                 raise ProfileError(f"A server named '{v['name'].strip()}' already exists.")
     elif step >= 3:
+        if step >= 5 and v["bots_on"] == "on":
+            try:
+                ok = 1 <= int(v["bots"]) <= min(32, int(v["max_players"]))
+            except ValueError:
+                ok = False
+            if not ok:
+                raise ProfileError("Bots: enter a number from 1 up to the max players.")
         build_profile(v)
 
 
@@ -90,6 +111,9 @@ async def wizard_step(request: Request) -> Response:
         v["lan_only"] = form.get("lan_only", "")
     if step == 1 and "consent" not in form:
         v["consent"] = ""
+    if step == 5:
+        v["bots_on"] = form.get("bots_on", "")
+        v["hard"] = form.get("hard", "")
     if form.get("action") == "back":
         return _page(request, max(1, step - 1), v)
     try:
@@ -119,7 +143,7 @@ async def wizard_install(request: Request) -> Response:
         if not store.exists(profile.name):
             store.create(profile)
     except ProfileError as e:
-        return _page(request, 5, v, str(e))
+        return _page(request, 6, v, str(e))
     request.app.state.jobs.start(profile.name, _setup_work(request, profile, v["consent"] == "on"))
     return RedirectResponse(f"/wizard/install/{profile.name}", status_code=303)
 

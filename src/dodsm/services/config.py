@@ -1,5 +1,6 @@
 """Write server.cfg, mapcycle.txt, motd and build the srcds launch line from a Profile."""
 
+import re
 from pathlib import Path
 
 from dodsm.services.install import find_srcds
@@ -23,11 +24,6 @@ def render_server_cfg(profile: Profile, rcon_password: str | None = None) -> str
     ]
     if rcon_password:
         lines.append(f'rcon_password "{rcon_password}"')
-    for addon in profile.addons:
-        if addon.name == "rcbot2" and addon.bots > 0:
-            lines.append(f"rcbotd config max_bots {addon.bots}")
-            lines.append(f"rcbotd config bot_difficulty {addon.difficulty}")
-            lines.append(f"rcbotd addbot {addon.bots}")
     lines.append(END)
     text = "\n".join(lines) + "\n"
     if profile.extra_cfg.strip():
@@ -68,4 +64,30 @@ def write_config(profile: Profile, rcon_password: str | None = None) -> list[Pat
     for path, text in files.items():
         path.write_text(text, encoding="utf-8", newline="\n")
         written.append(path)
+    patch_rcbot_config(profile)
     return written
+
+
+def patch_rcbot_config(profile: Profile) -> Path | None:
+    """Write the bot count and hard mode into RCBot2's own config.ini.
+
+    RCBot2 runs config.ini after server.cfg, so settings in server.cfg are overridden (found on a
+    real server). With the auto quota off, max_bots is the bot count; RCBot2 rejects a max that is
+    not greater than min_bots, so min stays at -1.
+    """
+    spec = next((a for a in profile.addons if a.name == "rcbot2"), None)
+    path = game_dir(profile) / "addons" / "rcbot2" / "config" / "config.ini"
+    if spec is None or not path.exists():
+        return None
+    text = path.read_text(encoding="utf-8", errors="replace")
+    wanted = {
+        r"rcbotd config min_bots": "rcbotd config min_bots -1",
+        r"rcbotd config max_bots": f"rcbotd config max_bots {spec.bots}",
+        r"rcbot_supermode": f"rcbot_supermode {1 if spec.supermode else 0}",
+    }
+    for key, line in wanted.items():
+        text, n = re.subn(rf"^{key}(?:[ \t].*)?$", line, text, flags=re.MULTILINE)
+        if n == 0:
+            text += f"\n{line}\n"
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return path

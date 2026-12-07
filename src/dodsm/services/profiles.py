@@ -10,7 +10,7 @@ import keyring
 import platformdirs
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-CURRENT_VERSION = 1
+CURRENT_VERSION = 2
 KEYRING_SERVICE = "dodsm"
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
 MAP_RE = re.compile(r"^[A-Za-z0-9_]+$")
@@ -24,7 +24,7 @@ class AddonSpec(BaseModel):
     name: Literal["metamod", "sourcemod", "rcbot2"]
     version: str = "pinned"
     bots: int = Field(0, ge=0, le=32)
-    difficulty: int = Field(2, ge=0, le=4)
+    supermode: bool = False  # RCBot2 'much higher skill and reactions' (rcbot_supermode)
 
 
 class RestartPolicy(BaseModel):
@@ -103,7 +103,12 @@ def migrate(data: dict[str, Any]) -> dict[str, Any]:
         raise ProfileError(
             f"Profile version {version} is newer than this app supports ({CURRENT_VERSION})."
         )
-    # No migrations yet: v1 is the first version.
+    if version == 1:
+        # v2: RCBot2 'difficulty' (0-4, never had an effect) became the 'supermode' switch.
+        for addon in data.get("addons", []):
+            if isinstance(addon, dict):
+                addon["supermode"] = addon.pop("difficulty", 0) >= 4
+        data["version"] = version = 2
     return data
 
 

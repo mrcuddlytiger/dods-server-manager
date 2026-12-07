@@ -10,6 +10,7 @@ import uvicorn
 
 from dodsm import __version__
 from dodsm.app import create_app
+from dodsm.services import addons as addon_svc
 from dodsm.services.config import launch_command, write_config
 from dodsm.services.install import install_server
 from dodsm.services.process import ProcessError, ProcessManager, SupervisorThread
@@ -221,6 +222,96 @@ def rcon(name: str, command: Annotated[list[str], typer.Argument(help="Console c
         typer.echo(run_command(ProfileStore().load(name), " ".join(command)))
     except (ProfileError, RconError) as e:
         raise _fail(e) from e
+
+
+addon_app = typer.Typer(help="Install and manage add-ons.", no_args_is_help=True)
+app.add_typer(addon_app, name="addon")
+
+
+def _addon_call(fn, *args, **kwargs):
+    try:
+        return fn(*args, **kwargs)
+    except (ProfileError, addon_svc.AddonError, InstallError) as e:
+        raise _fail(e) from e
+
+
+@addon_app.command("list")
+def addon_list(name: str) -> None:
+    """Show the catalog and what is installed in a profile."""
+    p = _addon_call(ProfileStore().load, name)
+    have = addon_svc.installed_addons(p)
+    for key, a in addon_svc.load_catalog().items():
+        mark = f"installed {have[key]}" if key in have else "not installed"
+        extra = " (optional, needs a disclaimer)" if a.opt_in else ""
+        typer.echo(f"{key}: {a.title} {a.version} - {mark}{extra}")
+
+
+@addon_app.command("install")
+def addon_install(
+    name: str,
+    addon: str,
+    accept_disclaimer: Annotated[bool, typer.Option("--accept-disclaimer")] = False,
+) -> None:
+    """Install an add-on (and what it needs). SourceMod shows a disclaimer first."""
+    store = ProfileStore()
+    cat = addon_svc.load_catalog()
+    if addon in cat and cat[addon].opt_in and not accept_disclaimer:
+        typer.echo(cat[addon].disclaimer)
+        typer.confirm("Install it anyway?", abort=True)
+        accept_disclaimer = True
+    _addon_call(
+        addon_svc.install_addon, store.load(name), store, addon, typer.echo, accept_disclaimer
+    )
+
+
+@addon_app.command("remove")
+def addon_remove(name: str, addon: str) -> None:
+    """Remove an add-on's files."""
+    store = ProfileStore()
+    _addon_call(addon_svc.remove_addon, store.load(name), store, addon)
+    typer.echo(f"Removed {addon}.")
+
+
+@addon_app.command("bots")
+def addon_bots(
+    name: str, count: int, hard: Annotated[bool, typer.Option("--hard/--normal")] = False
+) -> None:
+    """Set how many RCBot2 bots the server keeps, and hard mode. Applied on next start."""
+    store = ProfileStore()
+    p = _addon_call(store.load, name)
+    if "rcbot2" not in addon_svc.installed_addons(p):
+        raise _fail(addon_svc.AddonError("RCBot2 is not installed in this profile."))
+    specs = [
+        {**a.model_dump(), "bots": count, "supermode": hard}
+        if a.name == "rcbot2"
+        else a.model_dump()
+        for a in p.addons
+    ]
+    try:
+        store.update(name, addons=specs)
+    except ProfileError as e:
+        raise _fail(e) from e
+    typer.echo(f"{count} bots, {'hard' if hard else 'normal'} mode.")
+
+
+@addon_app.command("waypoints")
+def addon_waypoints(name: str, file: Path) -> None:
+    """Copy an RCBot2 waypoint file (.rcw) into the server's waypoint folder."""
+    p = _addon_call(ProfileStore().load, name)
+    typer.echo(f"Copied to {_addon_call(addon_svc.add_waypoint_file, p, file)}")
+
+
+@addon_app.command("verify")
+def addon_verify(name: str) -> None:
+    """Ask the running server whether its add-ons are loaded."""
+    p = _addon_call(ProfileStore().load, name)
+    checks = addon_svc.verify_addons(p)
+    if not checks:
+        typer.echo("No add-ons installed.")
+    for c in checks:
+        typer.echo(f"{c.name}: {'OK' if c.ok else 'PROBLEM'} - {c.detail}")
+    if any(not c.ok for c in checks):
+        raise typer.Exit(1)
 
 
 @app.command("app")

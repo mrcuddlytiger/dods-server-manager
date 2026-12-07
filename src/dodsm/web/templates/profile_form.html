@@ -50,6 +50,62 @@
 {% endif %}
 {% if log %}<pre class="mono">{{ log|join("\n") }}</pre>{% endif %}
 
+<h3 id="addons">Add-ons</h3>
+{% if addon_error %}<pre class="error">{{ addon_error }}</pre>{% endif %}
+{% if addon_notice %}<p class="ok">{{ addon_notice }}</p>{% endif %}
+<table class="checks">
+{% for row in addon_rows %}
+  <tr>
+    <td><strong>{{ row.a.title }}</strong><div class="sub">{{ row.a.version }}{% if row.a.note %} - {{ row.a.note }}{% endif %}</div></td>
+    <td>
+      {% if row.installed %}
+        <form class="inline" method="post" action="/profiles/{{ p.name }}/addons/remove/{{ row.key }}">
+          <input type="hidden" name="csrf" value="{{ token }}">
+          <span class="ok">installed</span> <button class="btn secondary" type="submit">Remove</button>
+        </form>
+      {% else %}
+        <form class="inline" method="post" action="/profiles/{{ p.name }}/addons/install/{{ row.key }}">
+          <input type="hidden" name="csrf" value="{{ token }}">
+          {% if row.a.opt_in %}
+            <p class="notice">{{ row.a.disclaimer }}</p>
+            <label class="check"><input type="checkbox" name="accept"> I understand and want to install it</label>
+          {% endif %}
+          <button class="btn" type="submit">Install</button>
+        </form>
+      {% endif %}
+    </td>
+  </tr>
+{% endfor %}
+</table>
+{% if rcbot %}
+<h4>Bots (RCBot2)</h4>
+<form method="post" action="/profiles/{{ p.name }}/addons/bots">
+  <input type="hidden" name="csrf" value="{{ token }}">
+  <label>Number of bots <input name="bots" value="{{ rcbot.bots }}"></label>
+  <label class="check"><input type="checkbox" name="hard" {% if rcbot.supermode %}checked{% endif %}> Hard mode (much better aim and reactions)</label>
+  <p class="sub">Bots count toward max players. An empty server sleeps, so bots appear when the first player joins. Applied when the server starts.</p>
+  <button class="btn" type="submit">Save bot settings</button>
+</form>
+<p>Waypoint files (.rcw) go in <span class="mono">{{ waypoints }}</span></p>
+<form class="inline" method="post" action="/profiles/{{ p.name }}/addons/waypoints">
+  <input type="hidden" name="csrf" value="{{ token }}"><button class="btn secondary" type="submit">Open waypoint folder</button>
+</form>
+{% endif %}
+{% if voting is not none %}
+<h4>Map voting (SourceMod)</h4>
+<form method="post" action="/profiles/{{ p.name }}/addons/voting">
+  <input type="hidden" name="csrf" value="{{ token }}">
+  <label class="check"><input type="checkbox" name="enabled" {% if voting %}checked{% endif %}> Let players vote for the next map (rockthevote, nominations, mapchooser)</label>
+  <button class="btn" type="submit">Save</button>
+</form>
+{% endif %}
+{% if addon_rows|selectattr("installed")|list %}
+<form class="inline" method="post" action="/profiles/{{ p.name }}/addons/verify">
+  <input type="hidden" name="csrf" value="{{ token }}">
+  <button class="btn secondary" type="submit">Check that add-ons are loaded</button>
+</form>
+{% endif %}
+
 <h3>Files and launch line</h3>
 <p class="mono">{{ launch }}</p>
 <form method="post" action="/profiles/{{ p.name }}/apply">
